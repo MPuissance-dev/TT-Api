@@ -7,6 +7,31 @@ npm update
 npx npm-check-updates -u && npm install
 ```
 
+### Typage et lint
+
+```bash
+npm run typecheck   # TypeScript 7
+npm run lint        # ESLint
+```
+
+Le projet utilise **TypeScript 7 et TypeScript 6 cote a cote**, comme le
+recommande l'annonce de TypeScript 7. La raison est que ni `typescript-eslint`
+ni `openapi-typescript` ne supportent encore l'API de TS 7 : ils refusent de
+demarrer au-dela de TS 6.
+
+- `typescript` est en 6.0.3, et c'est la version que resolvent les outils et
+  l'editeur ;
+- `typescript7` est un alias npm vers TypeScript 7, utilise uniquement par
+  `npm run typecheck`.
+
+Attention : `npx tsc` invoque **TypeScript 6**. Pour verifier le projet avec
+TypeScript 7, passer par `npm run typecheck`. Les deux versions compilent le
+projet sans erreur aujourd'hui.
+
+Quand `typescript-eslint` supportera TS >= 7.1
+([issue #10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)),
+l'alias pourra etre retire et `typescript` repasser en 7.
+
 ### Drizzle
 
 Les commandes suivantes utilisent la configuration définie dans `drizzle.config.ts`.
@@ -184,9 +209,11 @@ Corps de requete (tous les champs sont optionnels) :
 | `FFTT_APPILICATION_CODE` | Code application fourni par la FFTT |
 | `FFTT_PWD` | Mot de passe de l'application FFTT |
 | `FFTT_SERIE` | Serie associee a l'application FFTT |
-| `FFTT_CLUB_NUMBER` | Numero du club suivi, utilise par defaut a la synchronisation et pour marquer `isMellinet` |
+| `FFTT_CLUB_NUMBER` | Numero du club suivi, utilise par defaut a la synchronisation |
 | `FFTT_MAX_CONCURRENT_REQUESTS` | Requetes FFTT simultanees au maximum (defaut 4) |
-| `FFTT_ATTEMPTS` | Nombre de tentatives par requete, la premiere comprise (defaut 3) |
+| `FFTT_ATTEMPTS` | Nombre de tentatives par requete, la premiere comprise (defaut 5) |
+| `FFTT_MIN_REQUEST_INTERVAL_MS` | Delai minimum entre deux requetes FFTT (defaut 200) |
+| `FFTT_RATE_LIMIT_COOLDOWN_MS` | Pause appliquee sur un HTTP 429 sans `Retry-After` (defaut 15000) |
 
 ### Mise a jour incrementale
 
@@ -214,6 +241,19 @@ Le nombre de requetes simultanees est plafonne au niveau du client, et les
 feuilles de match d'une poule sont telechargees par lots pendant que les
 ecritures restent sequentielles.
 
+Le debit est lisse en plus de la concurrence : deux requetes sont toujours
+separees d'au moins `FFTT_MIN_REQUEST_INTERVAL_MS`, ce qui evite les rafales.
+Sur un HTTP 429, c'est tout le client qui est mis en pause, et pas seulement la
+requete refusee : le delai annonce par l'en-tete `Retry-After` est respecte, ou
+a defaut `FFTT_RATE_LIMIT_COOLDOWN_MS`. Les requetes en attente repartent une
+fois ce delai ecoule.
+
+Le volume d'appels est par ailleurs limite a la source : les poules d'une
+division sont filtrees a partir des liens de resultats des equipes du club, donc
+le classement des poules ou le club ne joue pas n'est jamais telecharge. Le
+filtre est abandonne quand aucun lien ne nomme de poule, le classement redevenant
+alors le seul moyen d'identifier les poules concernees.
+
 Les effectifs des clubs adverses ne sont plus telecharges pour toute la poule :
 un effectif n'est charge que lorsqu'une feuille de match en a besoin, et une
 seule fois par synchronisation. Concretement, un club adverse que l'on n'a pas
@@ -237,6 +277,79 @@ Les appels HTTP a la FFTT sont toujours effectues **avant** l'ouverture d'une
 transaction : aucun verrou PostgreSQL n'est detenu pendant une attente reseau.
 Une rencontre et sa composition sont ecrites dans une seule transaction, de sorte
 qu'un incident ne laisse jamais un match "joue" sans sa composition.
+
+## Generation d'images
+
+Le module `src/modules/graphics/` transforme les rencontres en affiches prêtes a
+publier. Le rendu passe par Chromium (Playwright) : le template produit un
+document HTML autonome, le navigateur le capture a la taille exacte du format.
+
+```bash
+# A faire une fois apres l'installation des dependances
+npx playwright install chromium
+```
+
+### Endpoints
+
+| Methode | Route | Reponse |
+| --- | --- | --- |
+| `POST` | `/api/graphics/encounters-poster` | `image/png` |
+| `GET` | `/api/graphics/encounters-poster/preview` | `text/html` |
+
+Les deux acceptent les memes parametres (`dayNumber`, `season`, `phase`,
+`format`, `title`, `subtitle`), le premier dans le corps JSON, le second en query
+string. La preview renvoie exactement le HTML qui sera capture : c'est la façon
+la plus rapide d'iterer sur le design dans un vrai navigateur.
+
+```bash
+curl -X POST http://localhost:3000/api/graphics/encounters-poster \
+  -H 'content-type: application/json' \
+  -d '{"dayNumber": 3, "format": "instagram-portrait"}' \
+  --output affiche.png
+
+open 'http://localhost:3000/api/graphics/encounters-poster/preview?dayNumber=3&format=instagram-story'
+```
+
+### Formats disponibles
+
+| Nom | Dimensions | Rencontres affichees |
+| --- | --- | --- |
+| `instagram-square` | 1080x1080 | 3 |
+| `instagram-portrait` (defaut) | 1080x1350 | 5 |
+| `instagram-story` | 1080x1920 | 6 |
+| `facebook-square` | 1200x1200 | 3 |
+| `facebook-link` | 1200x630 | 2 (compact) |
+
+Chaque format a sa propre capacite plutot qu'un redimensionnement global : les
+rencontres au-dela sont resumees par un `+N autres` en pied d'affiche.
+
+Les capacites ne sont pas arbitraires : chaque ligne de texte est tronquee sur
+une seule ligne, donc une carte a toujours la meme hauteur quelles que soient les
+donnees. Le test `layout.integration.test.ts` remplit chaque format a sa capacite
+avec des noms de clubs volontairement demesures et verifie qu'aucun debordement
+n'est possible. Si tu changes la typographie ou les marges, ce test te dira
+immediatement quelles capacites reajuster.
+
+Le format `facebook-link` est marque `compact` : 630 px de haut ne permettent pas
+d'afficher les compositions d'equipe sans rogner, elles sont donc omises et les
+marges resserrees plutot que de reduire le texte sous le seuil de lisibilite.
+
+### Polices
+
+Un serveur Linux n'a aucune des polices d'un Mac. Depose tes fichiers
+`.woff2` dans `graphic/fonts/`, nommes `<Famille>-<graisse>.woff2` (par exemple
+`Barlow-700.woff2`) : ils sont inlines en base64 dans le document, donc le rendu
+est identique partout. Sans fichier, une pile systeme generique est utilisee.
+
+### Variables d'environnement
+
+| Variable | Role |
+| --- | --- |
+| `GRAPHICS_CLUB_NAME` | Nom du club mis en avant sur les affiches |
+| `GRAPHICS_CHROMIUM_NO_SANDBOX` | `true` pour ajouter `--no-sandbox`, souvent requis en conteneur |
+
+Chromium est lance une seule fois et partage par toutes les requetes, puis ferme
+avec le serveur via le hook `onClose`.
 
 ## Tests
 

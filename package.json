@@ -5,6 +5,8 @@
   "main": "app.ts",
   "scripts": {
     "start": "tsx src/app.ts",
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
+    "lint": "eslint src/",
     "test": "tsx --test --test-concurrency=1 'src/**/*.test.ts'",
     "test:http:db": "npm run db:local:setup && DATABASE_URL=$(bash ./scripts/postgres-local.sh url --raw) npm test",
     "db:seed": "tsx src/db/seed-run.ts",
@@ -32,7 +34,8 @@
     "drizzle-seed": "^0.3.1",
     "fast-xml-parser": "^5.11.0",
     "fastify": "^5.12.0",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "playwright": "^1.63.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -45,7 +48,8 @@
     "openapi-typescript": "^7.13.0",
     "prettier": "3.9.6",
     "tsx": "^4.23.12",
-    "typescript": "^7.0.2",
-    "typescript-eslint": "^8.67.0"
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.67.0",
+    "typescript7": "npm:typescript@7.0.2"
   }
 }
