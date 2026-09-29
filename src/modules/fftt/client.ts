@@ -130,6 +130,35 @@ interface FfttRequestParameters {
 
 type XmlNode = Record<string, unknown>
 
+/**
+ * The FFTT publishes its XML in ISO-8859-1, which `Response.text()` would
+ * decode as UTF-8, turning every accented letter into U+FFFD for good. The
+ * charset is read from the Content-Type header, then from the XML prolog.
+ */
+const decodeResponse = async (response: Response): Promise<string> => {
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const fromHeader = /charset\s*=\s*"?([\w-]+)/i.exec(
+    response.headers.get('content-type') ?? ''
+  )?.[1]
+  const prolog = new TextDecoder('latin1').decode(bytes.subarray(0, 200))
+  const fromProlog = /^\s*<\?xml[^>]*encoding\s*=\s*["']([\w-]+)["']/i.exec(
+    prolog
+  )?.[1]
+
+  for (const charset of [fromHeader, fromProlog]) {
+    if (charset === undefined) {
+      continue
+    }
+    try {
+      return new TextDecoder(charset).decode(bytes)
+    } catch {
+      // Unknown charset label: try the next hint.
+    }
+  }
+
+  return new TextDecoder('utf-8').decode(bytes)
+}
+
 const parser = new XMLParser({
   ignoreAttributes: true,
   parseTagValue: false,
@@ -285,6 +314,8 @@ const numberValue = (node: XmlNode, field: string): number | undefined => {
   const value = text(node, field)
   if (value === undefined) {
     return undefined
+  } else if (value === "-") {
+    return 0
   }
 
   const parsed = Number(value)
@@ -572,7 +603,7 @@ export const createFfttClient = (config: FfttClientConfig) => {
       )
     }
 
-    const parsed = parser.parse(await response.text())
+    const parsed = parser.parse(await decodeResponse(response))
     const errorMessage = findErrorMessage(parsed)
     if (errorMessage !== undefined) {
       throw new FfttApiError(`FFTT API returned an error: ${errorMessage}`)
@@ -840,21 +871,29 @@ export const createFfttClient = (config: FfttClientConfig) => {
           ? {}
           : { awayScore: numberValue(resultNode, 'resb') }),
         players: findNodes(result, 'joueur').map((node) => ({
-          homePlayerLabel: requiredText(node, 'xja'),
+          ...(text(node, 'xja') === undefined
+            ? {}
+            : { homePlayerLabel: text(node, 'xja') }),
           ...(text(node, 'xca') === undefined
             ? {}
             : { homePlayerRanking: text(node, 'xca') }),
-          awayPlayerLabel: requiredText(node, 'xjb'),
+          ...(text(node, 'xjb') === undefined
+            ? {}
+            : { awayPlayerLabel: text(node, 'xjb') }),
           ...(text(node, 'xcb') === undefined
             ? {}
             : { awayPlayerRanking: text(node, 'xcb') }),
         })),
         games: findNodes(result, 'partie').map((node) => ({
-          homePlayerLabel: requiredText(node, 'ja'),
+          ...(text(node, 'ja') === undefined
+            ? {}
+            : { homePlayerLabel: text(node, 'ja') }),
           ...(numberValue(node, 'scorea') === undefined
             ? {}
             : { homeScore: numberValue(node, 'scorea') }),
-          awayPlayerLabel: requiredText(node, 'jb'),
+          ...(text(node, 'jb') === undefined
+            ? {}
+            : { awayPlayerLabel: text(node, 'jb') }),
           ...(numberValue(node, 'scoreb') === undefined
             ? {}
             : { awayScore: numberValue(node, 'scoreb') }),
