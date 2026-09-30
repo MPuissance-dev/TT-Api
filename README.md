@@ -193,12 +193,45 @@ curl -X POST http://localhost:3000/api/fftt/synchronization \
   -d '{"clubNumber": "44123456"}'
 ```
 
+Depuis l'interface web, le bouton **Synchroniser FFTT** de l'en-tete lance la
+meme requete avec les valeurs par defaut, affiche un loader pendant
+l'operation puis le resume, et recharge la page courante. La case **Tout
+re-telecharger** envoie `force: true`.
+
+Une seule rencontre peut aussi etre resynchronisee, par exemple quand sa feuille
+de match vient d'etre publiee ou corrigee (bouton **Resynchroniser cette
+rencontre** sur la page d'une rencontre) :
+
+```bash
+curl -X POST http://localhost:3000/api/fftt/encounters/<id>/synchronization
+```
+
+Seules la liste des rencontres de sa poule, sa feuille de match et les effectifs
+des deux clubs sont telecharges, en une seconde environ. Le classement de la
+poule n'est pas rafraichi : la prochaine synchronisation complete s'en charge.
+Une rencontre inconnue renvoie 404.
+
 Corps de requete (tous les champs sont optionnels) :
 
 - `clubNumber` : par defaut la valeur de `FFTT_CLUB_NUMBER`
 - `season` : par defaut la saison en cours, au format `2025/2026`
 - `phase` : par defaut la phase deduite du libelle de division, sinon de la date
 - `verifyAccess` : verifie l'autorisation de l'application aupres de la FFTT
+- `force` : re-telecharge aussi les feuilles de match deja completes et les
+  clubs deja connus (voir ci-dessous)
+
+Par defaut la synchronisation est incrementale :
+
+- la feuille d'une rencontre deja enregistree comme jouee, avec ses parties, et
+  dont le score publie n'a pas change n'est pas re-telechargee (compteur
+  `skippedSheets` du resume). Une rencontre forfait sans parties publiees est
+  toujours re-telechargee ;
+- un club adverse deja en base n'est pas re-cherche aupres de la FFTT (seul le
+  club synchronise est rafraichi) ;
+- consequence : les points des joueurs adverses ne sont rafraichis que lorsqu'une
+  de leurs feuilles est telechargee. `force: true` (ou une resynchronisation de
+  la rencontre) permet de prendre en compte une correction de feuille qui ne
+  change pas le score final.
 
 ### Variables d'environnement
 
@@ -225,7 +258,8 @@ Une synchronisation n'est jamais un import : elle reconcilie l'existant.
   retire de la feuille de match quitte la composition ;
 - les parties et le classement de la poule sont reconcilies de la meme maniere ;
 - une equipe qui quitte une poule est detachee de cette poule ;
-- les points des joueurs sont rafraichis a chaque passage ;
+- les points des joueurs du club sont rafraichis a chaque passage, ceux des
+  adversaires a chaque telechargement de leur effectif ;
 - si la feuille de match est illisible ou absente, la rencontre est quand meme
   mise a jour et la composition deja enregistree est conservee.
 
@@ -299,32 +333,30 @@ qu'un incident ne laisse jamais un match "joue" sans sa composition.
 ## Generation d'images
 
 Le module `src/modules/graphics/` transforme les rencontres en affiches prêtes a
-publier. Le rendu passe par Chromium (Playwright) : le template produit un
-document HTML autonome, le navigateur le capture a la taille exacte du format.
+publier. Le serveur produit seulement un document HTML autonome (CSS et polices
+inlines) ; c'est l'**interface web** qui l'affiche puis le convertit en PNG dans
+le navigateur, avec [modern-screenshot](https://github.com/qq15725/modern-screenshot).
+Le serveur n'a donc besoin d'aucun navigateur en production.
 
-```bash
-# A faire une fois apres l'installation des dependances
-npx playwright install chromium
-```
+Depuis le calendrier, le lien **Affiche** d'une journee ouvre la page
+`#/poster` : choix du format, titre et sous-titre optionnels, apercu a l'echelle
+et bouton **Telecharger le PNG**. L'image est capturee a la taille exacte du
+format, quelle que soit la reduction de l'apercu a l'ecran.
 
-### Endpoints
+La librairie est installee via npm et servie telle quelle sous
+`/vendor/modern-screenshot/`, sans etape de build.
+
+### Endpoint
 
 | Methode | Route | Reponse |
 | --- | --- | --- |
-| `POST` | `/api/graphics/encounters-poster` | `image/png` |
 | `GET` | `/api/graphics/encounters-poster/preview` | `text/html` |
 
-Les deux acceptent les memes parametres (`dayNumber`, `season`, `phase`,
-`format`, `title`, `subtitle`), le premier dans le corps JSON, le second en query
-string. La preview renvoie exactement le HTML qui sera capture : c'est la façon
-la plus rapide d'iterer sur le design dans un vrai navigateur.
+Parametres en query string : `dayNumber`, `season`, `phase`, `category`,
+`format`, `title`, `subtitle`. C'est aussi la façon la plus rapide d'iterer sur
+le design dans un vrai navigateur :
 
 ```bash
-curl -X POST http://localhost:3000/api/graphics/encounters-poster \
-  -H 'content-type: application/json' \
-  -d '{"dayNumber": 3, "format": "instagram-portrait"}' \
-  --output affiche.png
-
 open 'http://localhost:3000/api/graphics/encounters-poster/preview?dayNumber=3&format=instagram-story'
 ```
 
@@ -346,7 +378,8 @@ une seule ligne, donc une carte a toujours la meme hauteur quelles que soient le
 donnees. Le test `layout.integration.test.ts` remplit chaque format a sa capacite
 avec des noms de clubs volontairement demesures et verifie qu'aucun debordement
 n'est possible. Si tu changes la typographie ou les marges, ce test te dira
-immediatement quelles capacites reajuster.
+immediatement quelles capacites reajuster. Il s'appuie sur Playwright, qui n'est
+qu'une dependance de developpement (`npx playwright install chromium` une fois).
 
 Le format `facebook-link` est marque `compact` : 630 px de haut ne permettent pas
 d'afficher les compositions d'equipe sans rogner, elles sont donc omises et les
@@ -368,7 +401,7 @@ style de `templates/encounters-poster.ts` (`--club-blue`, `--text`...). Les derb
 
 ### Polices
 
-Un serveur Linux n'a aucune des polices d'un Mac. Depose tes fichiers
+Chaque navigateur a ses propres polices systeme. Depose tes fichiers
 `.woff2` dans `graphic/fonts/`, nommes `<Famille>-<graisse>.woff2` (par exemple
 `Barlow-700.woff2`) : ils sont inlines en base64 dans le document, donc le rendu
 est identique partout. Sans fichier, une pile systeme generique est utilisee.
@@ -378,10 +411,6 @@ est identique partout. Sans fichier, une pile systeme generique est utilisee.
 | Variable | Role |
 | --- | --- |
 | `GRAPHICS_CLUB_NAME` | Nom du club affiche en pied d'affiche |
-| `GRAPHICS_CHROMIUM_NO_SANDBOX` | `true` pour ajouter `--no-sandbox`, souvent requis en conteneur |
-
-Chromium est lance une seule fois et partage par toutes les requetes, puis ferme
-avec le serveur via le hook `onClose`.
 
 ## Tests
 
