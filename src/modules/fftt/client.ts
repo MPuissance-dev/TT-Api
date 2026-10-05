@@ -21,6 +21,8 @@ import type {
   FfttLicenseDetails,
   FfttOrganization,
   FfttOrganizationType,
+  FfttPlayerMatch,
+  FfttPlayerResult,
   FfttPlayerSummary,
   FfttPool,
   FfttTeam,
@@ -528,10 +530,6 @@ const mapLicense = (node: XmlNode): FfttLicense => ({
   ...(text(node, 'cat') === undefined
     ? {}
     : { ageCategory: text(node, 'cat') }),
-})
-
-const mapLicenseDetails = (node: XmlNode): FfttLicenseDetails => ({
-  ...mapLicense(node),
   ...(numberValue(node, 'pointm') === undefined
     ? {}
     : { monthlyPoints: numberValue(node, 'pointm') }),
@@ -541,6 +539,10 @@ const mapLicenseDetails = (node: XmlNode): FfttLicenseDetails => ({
   ...(numberValue(node, 'initm') === undefined
     ? {}
     : { initialPoints: numberValue(node, 'initm') }),
+})
+
+const mapLicenseDetails = (node: XmlNode): FfttLicenseDetails => ({
+  ...mapLicense(node),
   ...(text(node, 'mutation') === undefined
     ? {}
     : { mutationDate: text(node, 'mutation') }),
@@ -569,6 +571,46 @@ const mapPlayerSummary = (node: XmlNode): FfttPlayerSummary => ({
     ? {}
     : { ranking: text(node, 'clast') }),
 })
+
+const optional = <Key extends string, Value>(
+  key: Key,
+  value: Value | undefined
+): Partial<Record<Key, Value>> =>
+  value === undefined ? {} : ({ [key]: value } as Record<Key, Value>)
+
+const mapPlayerMatch = (node: XmlNode): FfttPlayerMatch => ({
+  licenseNumber: requiredText(node, 'licence'),
+  result: requiredText(node, 'vd') === 'V' ? 'V' : 'D',
+  ...optional('opponentLicenseNumber', text(node, 'advlic')),
+  ...optional('dayNumber', numberValue(node, 'numjourn')),
+  ...optional('championshipCode', text(node, 'codechamp')),
+  ...optional('date', text(node, 'date')),
+  ...optional('opponentName', text(node, 'advnompre')),
+  ...optional('resultPoints', numberValue(node, 'pointres')),
+  ...optional('eventCoefficient', numberValue(node, 'coefchamp')),
+  ...optional('opponentOfficialRanking', text(node, 'advclaof')),
+  ...optional('gameId', text(node, 'idpartie')),
+})
+
+const mapPlayerResult = (node: XmlNode): FfttPlayerResult => ({
+  opponentName: requiredText(node, 'nom'),
+  victory: requiredText(node, 'victoire') === 'V' ? 'V' : 'D',
+  isForfeit: text(node, 'forfait') === '1',
+  ...optional('date', text(node, 'date')),
+  ...optional('opponentLicenseNumber', text(node, 'licence')),
+  ...optional('opponentRanking', text(node, 'classement')),
+  ...optional('eventLabel', text(node, 'epreuve')),
+  ...optional('eventCoefficient', numberValue(node, 'coefchamp')),
+  ...optional('gameId', text(node, 'idpartie')),
+})
+
+const licenseNumberPattern = /^\d+$/
+
+const assertLicenseNumber = (licenseNumber: string) => {
+  if (!licenseNumberPattern.test(licenseNumber)) {
+    throw new Error('The FFTT license number must contain only digits')
+  }
+}
 
 export const createFfttClient = (config: FfttClientConfig) => {
   const limit = createConcurrencyLimiter(
@@ -933,6 +975,26 @@ export const createFfttClient = (config: FfttClientConfig) => {
       }
 
       return mapLicenseDetails(result)
+    },
+
+    /** Games validated by the federation, with the points they were worth. */
+    async listValidatedGames(
+      licenseNumber: string
+    ): Promise<FfttPlayerMatch[]> {
+      assertLicenseNumber(licenseNumber)
+      return (
+        await nodes('xml_partie_mysql.php', 'partie', {
+          licence: licenseNumber,
+        })
+      ).map(mapPlayerMatch)
+    },
+
+    /** Every game known to SPID, including the ones not validated yet. */
+    async listGames(licenseNumber: string): Promise<FfttPlayerResult[]> {
+      assertLicenseNumber(licenseNumber)
+      return (
+        await nodes('xml_partie.php', 'partie', { numlic: licenseNumber })
+      ).map(mapPlayerResult)
     },
   }
 }

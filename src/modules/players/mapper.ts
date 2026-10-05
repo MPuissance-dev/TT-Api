@@ -2,6 +2,7 @@ import type { components } from '../../types/api.js'
 import type { PlayerDetailsCriteria, PlayerDetailsResult } from './db.js'
 import { mapEncounterSummary, mapTeamSummary } from '../encounters/mapper.js'
 import { invertSetDetails } from '../../shared/set-details.js'
+import { pointsForGame } from './points.js'
 
 type Schemas = components['schemas']
 type EncounterRow = PlayerDetailsResult['encounters'][number]
@@ -33,7 +34,9 @@ const sideOf = (match: MatchRow, playerId: string): Side | undefined => {
 
 /** The lineup tells the side of the player; the games do when it is missing. */
 const encounterSideOf = (encounter: EncounterRow, playerId: string): Side => {
-  const teamId = encounter.lineup[0]?.team_id
+  const teamId = encounter.lineup.find(
+    (member) => member.player_id === playerId
+  )?.team_id
   if (teamId === encounter.homeTeam.id) {
     return 'home'
   }
@@ -48,10 +51,45 @@ const encounterSideOf = (encounter: EncounterRow, playerId: string): Side => {
   )
 }
 
+/** Points printed on the result sheet, by player. */
+type SheetPoints = ReadonlyMap<string, number>
+
+const sheetPointsOf = (encounter: EncounterRow): SheetPoints =>
+  new Map(
+    encounter.lineup.flatMap((member) =>
+      member.points === null ? [] : [[member.player_id, member.points]]
+    )
+  )
+
+/** Only singles count towards the individual points. */
+const gamePoints = (
+  match: MatchRow,
+  opponents: PlayerRow[],
+  playerId: string,
+  sheetPoints: SheetPoints,
+  result: Schemas['PlayerGame']['result']
+) => {
+  const [opponent] = opponents
+  if (match.type !== 'single' || opponent === undefined) {
+    return { opponentPoints: null, pointsDelta: null }
+  }
+
+  const opponentPoints = sheetPoints.get(opponent.id) ?? null
+  const points = sheetPoints.get(playerId)
+  return {
+    opponentPoints,
+    pointsDelta:
+      result === null || points === undefined || opponentPoints === null
+        ? null
+        : pointsForGame(points, opponentPoints, result === 'WON'),
+  }
+}
+
 const mapGame = (
   match: MatchRow,
   side: Side,
-  playerId: string
+  playerId: string,
+  sheetPoints: SheetPoints
 ): Schemas['PlayerGame'] => {
   const opponentSide: Side = side === 'home' ? 'away' : 'home'
   const [scoreFor, scoreAgainst] =
@@ -61,14 +99,16 @@ const mapGame = (
   const partner = sidePlayers(match, side).find(
     (player) => player.id !== playerId
   )
+  const opponents = sidePlayers(match, opponentSide)
+  const result =
+    match.winner === null ? null : match.winner === side ? 'WON' : 'LOST'
 
   return {
     number: match.number,
     type: match.type === 'single' ? 'SINGLE' : 'DOUBLE',
     partner: partner === undefined ? null : mapPlayer(partner),
-    opponents: sidePlayers(match, opponentSide).map(mapPlayer),
-    result:
-      match.winner === null ? null : match.winner === side ? 'WON' : 'LOST',
+    opponents: opponents.map(mapPlayer),
+    result,
     scoreFor,
     scoreAgainst,
     // The FFTT publishes set details from the home side.
@@ -76,8 +116,12 @@ const mapGame = (
       match.set_details === null || side === 'home'
         ? match.set_details
         : invertSetDetails(match.set_details),
+    ...gamePoints(match, opponents, playerId, sheetPoints, result),
   }
 }
+
+const sumPointsDelta = (games: { pointsDelta: number | null }[]): number =>
+  games.reduce((total, game) => total + (game.pointsDelta ?? 0), 0)
 
 const emptyRecord = (): Schemas['GameRecord'] => ({ won: 0, lost: 0 })
 
@@ -87,6 +131,7 @@ export const mapPlayerDetails = (
 ): Schemas['PlayerDetails'] => {
   const record = {
     encounters: encounters.length,
+    pointsDelta: 0,
     singles: emptyRecord(),
     doubles: emptyRecord(),
   }
@@ -97,9 +142,12 @@ export const mapPlayerDetails = (
     const team = mapTeamSummary(
       side === 'home' ? encounter.homeTeam : encounter.awayTeam
     )
+    const sheetPoints = sheetPointsOf(encounter)
     const games = encounter.matches
       .filter((match) => sideOf(match, player.id) === side)
-      .map((match) => mapGame(match, side, player.id))
+      .map((match) => mapGame(match, side, player.id, sheetPoints))
+    const pointsDelta = sumPointsDelta(games)
+    record.pointsDelta += pointsDelta
 
     for (const game of games) {
       const gameRecord =
@@ -118,6 +166,8 @@ export const mapPlayerDetails = (
       encounter: mapEncounterSummary(encounter),
       category: encounter.pool.division.category,
       team,
+      points: sheetPoints.get(player.id) ?? null,
+      pointsDelta,
       games,
     }
   })

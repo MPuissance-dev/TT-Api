@@ -6,6 +6,7 @@ import {
   encounter_lineup,
   encounter_matches,
   encounters,
+  player_games,
   players,
   pool_team,
   pools,
@@ -156,6 +157,28 @@ export const upsertPlayer = async (
  * hundreds of licenses and one round trip each would dominate the sync time.
  * Returns the local identifier of every player, keyed by their FFTT identifier.
  */
+/** Replaces the stored games of a player with the ones just downloaded. */
+export const replacePlayerGames = async (
+  database: Database,
+  playerId: string,
+  records: Omit<typeof player_games.$inferInsert, 'player_id'>[]
+): Promise<void> => {
+  await database.transaction(async (transaction) => {
+    await transaction
+      .delete(player_games)
+      .where(eq(player_games.player_id, playerId))
+    if (records.length > 0) {
+      await transaction
+        .insert(player_games)
+        .values(records.map((record) => ({ ...record, player_id: playerId })))
+    }
+    await transaction
+      .update(players)
+      .set({ gamesSyncedAt: new Date() })
+      .where(eq(players.id, playerId))
+  })
+}
+
 export const upsertPlayers = async (
   writer: DatabaseWriter,
   licenses: FfttLicense[],
@@ -182,6 +205,9 @@ export const upsertPlayers = async (
         firstName: sql`excluded."firstName"`,
         lastName: sql`excluded."lastName"`,
         points: sql`excluded.points`,
+        licenseNumber: sql`excluded.license_number`,
+        monthlyPoints: sql`excluded.monthly_points`,
+        initialPoints: sql`excluded.initial_points`,
         clubId: sql`excluded.club_id`,
         updatedAt: new Date(),
       },
@@ -228,6 +254,7 @@ export interface LineupMember {
   playerId: string
   teamId: string
   position?: string | undefined
+  points?: number | undefined
 }
 
 /**
@@ -265,6 +292,7 @@ export const replaceEncounterLineup = async (
         player_id: member.playerId,
         team_id: member.teamId,
         position: member.position ?? null,
+        points: member.points ?? null,
       }))
     )
     .onConflictDoUpdate({
@@ -272,6 +300,7 @@ export const replaceEncounterLineup = async (
       set: {
         team_id: sql`excluded.team_id`,
         position: sql`excluded.position`,
+        points: sql`excluded.points`,
         updatedAt: new Date(),
       },
     })
@@ -436,6 +465,8 @@ export interface StoredEncounterState {
   homeScore: number | null
   awayScore: number | null
   matchCount: number
+  /** Whether the players' points printed on the sheet are stored. */
+  hasSheetPoints: boolean
 }
 
 /** What is already stored for the encounters of a pool, keyed by FFTT identifier. */
@@ -450,6 +481,11 @@ export const findEncounterStates = async (
       homeScore: encounters.home_score,
       awayScore: encounters.away_score,
       matchCount: sql<number>`count(${encounter_matches.id})::int`,
+      hasSheetPoints: sql<boolean>`exists (
+        select 1 from ${encounter_lineup}
+        where ${encounter_lineup.encounter_id} = ${encounters.id}
+          and ${encounter_lineup.points} is not null
+      )`,
     })
     .from(encounters)
     .leftJoin(

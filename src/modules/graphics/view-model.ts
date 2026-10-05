@@ -1,3 +1,4 @@
+import type { components } from '../../types/api.js'
 import type { SearchEncounterRow } from '../encounters/db.js'
 
 /**
@@ -69,4 +70,95 @@ export const toPosterEncounter = (
   awayScore: row.away_score,
   homeTeam: toPosterTeam(row.homeTeam, row.lineup),
   awayTeam: toPosterTeam(row.awayTeam, row.lineup),
+})
+
+type ApiTopPerformances = components['schemas']['TopPerformances']
+type ApiTopPerformance = ApiTopPerformances['performances'][number]
+
+export interface PosterPerformance {
+  readonly rank: number
+  readonly playerName: string
+  readonly playerPoints: number
+  readonly opponentName: string
+  readonly opponentPoints: number
+  readonly teamName: string
+  readonly opponentTeamName: string
+  readonly division: string
+  readonly pool: string
+  readonly pointsDifference: number
+  readonly pointsWon: number
+  readonly setsFor: number | null
+  readonly setsAgainst: number | null
+}
+
+export interface PosterTopPerformances {
+  readonly season: string
+  readonly phase: number
+  readonly dayNumber: number
+  readonly performances: PosterPerformance[]
+}
+
+const toPosterPerformance = (
+  performance: ApiTopPerformance
+): PosterPerformance => ({
+  rank: performance.rank,
+  playerName: performance.player.fullName ?? '',
+  playerPoints: performance.player.points ?? 0,
+  opponentName: performance.opponent.fullName ?? '',
+  opponentPoints: performance.opponent.points ?? 0,
+  teamName: performance.team.name,
+  opponentTeamName: performance.opponentTeam.name,
+  division: performance.division,
+  pool: performance.pool,
+  pointsDifference: performance.pointsDifference,
+  pointsWon: performance.pointsWon,
+  setsFor: performance.setsFor,
+  setsAgainst: performance.setsAgainst,
+})
+
+export const toPosterTopPerformances = (
+  topPerformances: ApiTopPerformances
+): PosterTopPerformances => ({
+  season: topPerformances.season,
+  phase: topPerformances.phase,
+  dayNumber: topPerformances.dayNumber,
+  performances: topPerformances.performances.map(toPosterPerformance),
+})
+
+type ApiClubRanking = components['schemas']['ClubRanking']
+
+export interface PosterProgression {
+  readonly rank: number
+  readonly playerName: string
+  readonly monthlyPoints: number
+  readonly virtualPoints: number
+  readonly progression: number
+  readonly pendingGames: number
+}
+
+export interface PosterMonthlyProgression {
+  readonly season: string
+  readonly progressions: PosterProgression[]
+}
+
+/**
+ * Keeps the players who won points since the latest monthly ranking, the
+ * ranking being sorted on that progression already.
+ */
+export const toPosterMonthlyProgression = (
+  ranking: ApiClubRanking,
+  limit: number
+): PosterMonthlyProgression => ({
+  season: ranking.season,
+  progressions: ranking.players
+    .filter((entry) => entry.pendingPoints > 0)
+    .slice(0, limit)
+    .map((entry, index) => ({
+      rank: index + 1,
+      playerName: entry.player.fullName ?? '',
+      monthlyPoints: entry.monthlyPoints,
+      virtualPoints: entry.virtualPoints,
+      progression: entry.pendingPoints,
+      pendingGames: entry.pendingGames,
+    })),
 })

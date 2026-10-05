@@ -1,5 +1,9 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { createEncountersPosterPreviewHandler } from './handler.js'
+import {
+  createEncountersPosterPreviewHandler,
+  createMonthlyProgressionPosterPreviewHandler,
+  createTopPerformancesPosterPreviewHandler,
+} from './handler.js'
 import { imageFormatNames } from './formats.js'
 import { type AppServices, services } from '../../services.js'
 
@@ -29,6 +33,40 @@ export const createGraphicsRouter = (
         },
       },
       createEncountersPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
+      '/top-performances-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['dayNumber'],
+            properties: posterProperties,
+          },
+        },
+      },
+      createTopPerformancesPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
+      '/monthly-progression-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              format: posterProperties.format,
+              title: posterProperties.title,
+              subtitle: posterProperties.subtitle,
+              limit: { type: 'number', minimum: 1, maximum: 10 },
+            },
+          },
+        },
+      },
+      createMonthlyProgressionPosterPreviewHandler(appServices)
     )
   }
 }

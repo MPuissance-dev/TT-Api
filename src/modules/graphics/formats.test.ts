@@ -17,11 +17,13 @@ test('every format exposes coherent dimensions', () => {
   }
 })
 
-test('the instagram portrait post shows a full championship day', () => {
-  const format = imageFormats['instagram-portrait']
+test('every format shows a full championship day like the instagram portrait', () => {
+  for (const name of imageFormatNames) {
+    const format = imageFormats[name]
 
-  assert.equal(format.maxEncounters, 9)
-  assert.equal(format.density, 'dense')
+    assert.equal(format.maxEncounters, 9, name)
+    assert.equal(format.density, 'dense', name)
+  }
 })
 
 test('an absent format falls back to the default one', () => {

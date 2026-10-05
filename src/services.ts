@@ -1,13 +1,17 @@
 import {
   countChampionshipDayDates,
   findEncounter,
+  searchEncounterGames,
   searchEncounters,
   type CountChampionshipDayDates,
   type FindEncounter,
+  type SearchEncounterGames,
   type SearchEncounters,
 } from './modules/encounters/db.js'
 import {
+  findClubRanking,
   findPlayerDetails,
+  type FindClubRanking,
   type FindPlayerDetails,
 } from './modules/players/db.js'
 import { findTeamDetails, type FindTeamDetails } from './modules/teams/db.js'
@@ -22,12 +26,14 @@ export interface AppServices {
     searchEncounters: SearchEncounters
     countChampionshipDayDates: CountChampionshipDayDates
     findEncounter: FindEncounter
+    searchEncounterGames: SearchEncounterGames
   }
   teams: {
     findTeamDetails: FindTeamDetails
   }
   players: {
     findPlayerDetails: FindPlayerDetails
+    findClubRanking: FindClubRanking
   }
   fftt: FfttClient
   ffttSynchronization: FfttSynchronizer
@@ -46,12 +52,14 @@ export const services: AppServices = {
     searchEncounters,
     countChampionshipDayDates,
     findEncounter,
+    searchEncounterGames,
   },
   teams: {
     findTeamDetails,
   },
   players: {
     findPlayerDetails,
+    findClubRanking,
   },
   fftt: unconfiguredClient,
   ffttSynchronization: createFfttSynchronizer(unconfiguredClient),

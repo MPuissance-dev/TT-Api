@@ -22,6 +22,11 @@ export interface ImageFormat {
    *   fits on a single post.
    */
   readonly density: PosterDensity
+  /**
+   * Columns of cards, filled top to bottom then left to right so the level
+   * order still reads naturally. Wide and short formats need two.
+   */
+  readonly columns: 1 | 2
 }
 
 export type PosterDensity = 'regular' | 'compact' | 'dense'
@@ -39,9 +44,11 @@ export const imageFormats: Record<ImageFormatName, ImageFormat> = {
     label: 'Instagram square (1:1)',
     width: 1080,
     height: 1080,
-    maxEncounters: 3,
-    textScale: 1,
-    density: 'regular',
+    maxEncounters: 9,
+    // Same design as the portrait, shrunk to fit a shorter canvas.
+    textScale: 0.8,
+    density: 'dense',
+    columns: 1,
   },
   'instagram-portrait': {
     name: 'instagram-portrait',
@@ -51,33 +58,40 @@ export const imageFormats: Record<ImageFormatName, ImageFormat> = {
     maxEncounters: 9,
     textScale: 1,
     density: 'dense',
+    columns: 1,
   },
   'instagram-story': {
     name: 'instagram-story',
     label: 'Instagram story (9:16)',
     width: 1080,
     height: 1920,
-    maxEncounters: 6,
-    textScale: 1.1,
-    density: 'regular',
+    maxEncounters: 9,
+    // Taller than the portrait but not wider: bigger text would cut the names.
+    textScale: 1.05,
+    density: 'dense',
+    columns: 1,
   },
   'facebook-square': {
     name: 'facebook-square',
     label: 'Facebook post (1:1)',
     width: 1200,
     height: 1200,
-    maxEncounters: 3,
-    textScale: 1.05,
-    density: 'regular',
+    maxEncounters: 9,
+    // Same design as the Instagram portrait, shrunk to fit a shorter canvas.
+    textScale: 0.8,
+    density: 'dense',
+    columns: 1,
   },
   'facebook-link': {
     name: 'facebook-link',
     label: 'Facebook link preview (1.91:1)',
     width: 1200,
     height: 630,
-    maxEncounters: 2,
-    textScale: 0.95,
-    density: 'compact',
+    maxEncounters: 9,
+    // Too short for one column: the same cards on two, slightly smaller.
+    textScale: 0.62,
+    density: 'dense',
+    columns: 2,
   },
 }
 

@@ -6,6 +6,7 @@ import type { PosterEncounter } from '../view-model.js'
 import {
   escapeHtml,
   isHighlightedClubWin,
+  formatCompetition,
   renderEncountersPoster,
 } from './encounters-poster.js'
 
@@ -45,6 +46,7 @@ const render = (encounters: PosterEncounter[], format = 'instagram-portrait') =>
     encounters,
     format: imageFormats[format as keyof typeof imageFormats],
     fonts: noFonts,
+    logo: null,
   })
 
 test('special characters coming from the data are escaped', () => {
@@ -78,7 +80,11 @@ test('the document is sized exactly like the requested format', () => {
 })
 
 test('a played encounter shows the score, a scheduled one shows VS', () => {
-  assert.ok(render([encounter()]).includes('12 - 8'))
+  assert.ok(
+    render([encounter()]).includes(
+      '<span class="winner">12</span><span class="separator">-</span><span class="loser">8</span>'
+    )
+  )
   assert.ok(
     render([
       encounter({ status: 'SCHEDULED', homeScore: null, awayScore: null }),
@@ -94,13 +100,14 @@ test('the title and subtitle default to the first encounter', () => {
 })
 
 test('encounters beyond the capacity of the format are summarised', () => {
-  // facebook-link only shows 2 encounters.
+  // Every format shows up to 9 encounters.
   const html = render(
-    [encounter(), encounter(), encounter(), encounter()],
+    Array.from({ length: 11 }, () => encounter()),
     'facebook-link'
   )
 
   assert.ok(html.includes('+2 autres'))
+  assert.equal(html.match(/<article class="card/g)?.length, 9)
 })
 
 test('an empty result renders a placeholder instead of an empty poster', () => {
@@ -130,8 +137,8 @@ test('a win of the followed club is celebrated', () => {
     highlightedClubNumber: clubNumber,
   })
 
-  assert.ok(html.includes('class="card win"'))
-  assert.ok(html.includes('Victoire'))
+  assert.ok(html.includes('class="card club win"'))
+  assert.ok(html.includes('class="status win">Victoire'))
   assert.ok(!html.includes('Terminé'))
 })
 
@@ -232,4 +239,73 @@ test('an unknown time is hidden rather than shown as midnight', () => {
 
   assert.ok(html.includes('dimanche 11 janvier<'))
   assert.ok(!html.includes('0h'))
+})
+
+test('the pool is not repeated when the division label already names it', () => {
+  assert.equal(
+    formatCompetition(
+      encounter({
+        division: 'D44 D1 Seniors Messieurs Poule 2',
+        pool: 'Poule 2',
+      })
+    ),
+    'D44 D1 Seniors Messieurs Poule 2'
+  )
+  assert.equal(formatCompetition(encounter()), 'Départementale 1 · Poule A')
+})
+
+test('a draw keeps both scores emphasised', () => {
+  const html = render([encounter({ homeScore: 10, awayScore: 10 })])
+
+  assert.ok(!html.includes('class="loser"'))
+})
+
+test('every encounter of the followed club gets the blue edge', () => {
+  const html = renderEncountersPoster({
+    encounters: [encounter({ homeScore: 8, awayScore: 12 })],
+    format: imageFormats['instagram-portrait'],
+    fonts: noFonts,
+    logo: null,
+    highlightedClubNumber: clubNumber,
+  })
+
+  assert.ok(html.includes('class="card club"'))
+})
+
+test('the status is rendered as a badge styled by its kind', () => {
+  assert.ok(
+    render([
+      encounter({ status: 'SCHEDULED', homeScore: null, awayScore: null }),
+    ]).includes('class="status scheduled">À venir')
+  )
+  assert.ok(
+    render([
+      encounter({ status: 'REPORTED', homeScore: null, awayScore: null }),
+    ]).includes('class="status reported">Reporté')
+  )
+})
+
+test('the day number is shown as a watermark under an overline', () => {
+  const html = render([encounter()])
+
+  assert.ok(html.includes('class="watermark" aria-hidden="true">J3<'))
+  assert.ok(html.includes('class="overline">Championnat par équipes<'))
+  assert.ok(
+    !render([encounter({ championshipDayNumber: null })]).includes(
+      'class="watermark"'
+    )
+  )
+})
+
+test('the logo is embedded when provided and omitted otherwise', () => {
+  const logo = 'data:image/jpeg;base64,AAAA'
+  const html = renderEncountersPoster({
+    encounters: [encounter()],
+    format: imageFormats['instagram-portrait'],
+    fonts: noFonts,
+    logo,
+  })
+
+  assert.ok(html.includes(`<img class="logo" src="${logo}"`))
+  assert.ok(!render([encounter()]).includes('class="logo"'))
 })

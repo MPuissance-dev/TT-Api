@@ -6,6 +6,7 @@ import * as relations from '../relations.js'
 import type { Database } from '../index.js'
 
 const managedTables = [
+  'player_games',
   'encounter_lineup',
   'encounter_matches',
   'team_ranking',

@@ -19,3 +19,36 @@ export const invertSetDetails = (setDetails: string): string =>
       return token
     })
     .join('')
+
+/**
+ * Sets won and lost according to a set detail, read from the side it is
+ * written from. The FFTT only publishes the point a game brings to the team,
+ * so the sets have to be counted from the details. `null` when unreadable.
+ */
+export const countSets = (
+  setDetails: string
+): { won: number; lost: number } | null => {
+  let won = 0
+  let lost = 0
+  for (const token of setDetails.trim().split(/\s+/)) {
+    const pair = /^(\d+)[/:-](\d+)$/.exec(token)
+    const signed = /^(-?)\d+$/.exec(token)
+    if (pair !== null) {
+      if (Number(pair[1]) > Number(pair[2])) {
+        won += 1
+      } else {
+        lost += 1
+      }
+    } else if (signed !== null) {
+      if (signed[1] === '-') {
+        lost += 1
+      } else {
+        won += 1
+      }
+    } else {
+      return null
+    }
+  }
+
+  return won + lost === 0 ? null : { won, lost }
+}

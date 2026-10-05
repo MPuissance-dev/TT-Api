@@ -1,0 +1,1 @@
+ALTER TABLE "encounter_lineup" ADD COLUMN "points" integer;

@@ -22,6 +22,7 @@ export const createFfttRouter = (
               season: { type: 'string', pattern: '^\\d{4}/\\d{4}$' },
               phase: { type: 'number', enum: [1, 2] },
               force: { type: 'boolean', default: false },
+              playerGames: { type: 'boolean', default: true },
             },
           },
         },

@@ -124,6 +124,28 @@ button.sync.loading:disabled {
   text-decoration: none;
 }
 
+.header-nav {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+}
+
+.header-link {
+  color: rgb(255 255 255 / 80%);
+  text-decoration: none;
+}
+
+.header-link:hover {
+  color: #fff;
+}
+
+.ranking-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
 main {
   max-width: 960px;
   margin: 0 auto;
@@ -304,6 +326,7 @@ tr.highlight td {
 
 .day-action {
   float: right;
+  margin-left: 1rem;
   font-size: 0.9rem;
   font-weight: 500;
 }

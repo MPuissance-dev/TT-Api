@@ -9,6 +9,7 @@ type SynchronizationRequest = FastifyRequest<{
     season?: string
     phase?: ChampionshipPhase
     force?: boolean
+    playerGames?: boolean
   }
 }>
 
@@ -40,6 +41,9 @@ export const createSynchronizationHandler = (appServices: AppServices) => {
       ...(request.body.force === undefined
         ? {}
         : { force: request.body.force }),
+      ...(request.body.playerGames === undefined
+        ? {}
+        : { playerGames: request.body.playerGames }),
     })
 
     return reply.send(summary)

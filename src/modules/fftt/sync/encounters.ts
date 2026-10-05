@@ -96,6 +96,8 @@ const isAlreadyComplete = (
   stored !== undefined &&
   stored.status === 'played' &&
   stored.matchCount > 0 &&
+  // Sheets stored before their points were recorded are read once more.
+  stored.hasSheetPoints &&
   getEncounterStatus(encounter) === 'played' &&
   stored.homeScore === (encounter.homeScore ?? null) &&
   stored.awayScore === (encounter.awayScore ?? null)

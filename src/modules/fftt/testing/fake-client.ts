@@ -7,6 +7,8 @@ import type {
   FfttInitialization,
   FfttLicense,
   FfttLicenseDetails,
+  FfttPlayerMatch,
+  FfttPlayerResult,
   FfttPlayerSummary,
   FfttPool,
   FfttTeam,
@@ -25,6 +27,10 @@ export interface FfttScenario {
   encountersByPool?: Record<string, FfttEncounter[]>
   /** Keyed by the `renc_id` query parameter of the encounter details link. */
   encounterDetails?: Record<string, FfttEncounterDetails>
+  /** Games validated by the federation, keyed by license number. */
+  validatedGamesByLicense?: Record<string, FfttPlayerMatch[]>
+  /** Every SPID game, keyed by license number. */
+  gamesByLicense?: Record<string, FfttPlayerResult[]>
 }
 
 export interface FakeFfttClient {
@@ -91,6 +97,16 @@ export const createFakeFfttClient = (
       }
 
       return details
+    },
+
+    async listValidatedGames(licenseNumber): Promise<FfttPlayerMatch[]> {
+      record(`listValidatedGames:${licenseNumber}`)
+      return scenario.validatedGamesByLicense?.[licenseNumber] ?? []
+    },
+
+    async listGames(licenseNumber): Promise<FfttPlayerResult[]> {
+      record(`listGames:${licenseNumber}`)
+      return scenario.gamesByLicense?.[licenseNumber] ?? []
     },
 
     listClubsByDepartment: unsupported(

@@ -206,6 +206,7 @@ const renderCalendar = async (params) => {
       <section class="card">
         <h2 style="margin-top:0">Journée ${day.dayNumber}
           <span class="muted"> · ${escape(formatWeekend(day.weekend))}</span>
+          <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'top-performances' })}">Top perfs</a>
           <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber })}">Affiche</a></h2>
         ${renderEncounters(byDay.get(day.dayNumber) ?? [])}
       </section>`
@@ -425,6 +426,12 @@ const renderPlayer = async (id, params) => {
   )
   const record = ({ won, lost }) =>
     `<span class="won">${won} V</span> · <span class="lost">${lost} D</span>`
+  const pointsDelta = (delta) =>
+    delta === null
+      ? '<span class="muted">—</span>'
+      : `<span class="${delta > 0 ? 'won' : delta < 0 ? 'lost' : 'muted'}">${
+          delta > 0 ? '+' : ''
+        }${escape(delta.toLocaleString('fr-FR'))}</span>`
 
   app.innerHTML = `
     ${backLink}
@@ -437,6 +444,7 @@ const renderPlayer = async (id, params) => {
       <div><strong>${player.record.encounters}</strong>rencontres</div>
       <div><strong>${record(player.record.singles)}</strong>en simple</div>
       <div><strong>${record(player.record.doubles)}</strong>en double</div>
+      <div><strong>${pointsDelta(player.record.pointsDelta)}</strong>points sur la phase</div>
     </div>
 
     ${
@@ -455,14 +463,26 @@ const renderPlayer = async (id, params) => {
       player.encounters.length === 0
         ? '<p class="card muted">Aucune rencontre jouée sur cette phase.</p>'
         : player.encounters
-            .map(({ encounter, category, games }) => {
-              const encounterContext = { ...context, category }
-              return `
+            .map(
+              ({
+                encounter,
+                category,
+                points,
+                pointsDelta: encounterDelta,
+                games,
+              }) => {
+                const encounterContext = { ...context, category }
+                return `
                 <section class="card">
                   <p class="muted" style="margin-top:0">
                     ${encounter.championshipDayNumber ? `Journée ${encounter.championshipDayNumber} · ` : ''}
                     ${escape(formatDate(encounter.played_at))}
-                    <span class="badge">${escape(categoryLabels[category])}</span></p>
+                    <span class="badge">${escape(categoryLabels[category])}</span>
+                    ${
+                      points === null
+                        ? ''
+                        : ` · ${escape(points)} pts sur la feuille · ${pointsDelta(encounterDelta)} pts`
+                    }</p>
                   <div class="encounter">
                     <div>${teamLink(encounter.homeTeam, encounterContext)}</div>
                     <div class="score">${encounterLink(
@@ -477,7 +497,7 @@ const renderPlayer = async (id, params) => {
                       ? '<p class="muted">Parties non publiées.</p>'
                       : `<table>
                           <thead><tr><th>Partie</th><th>Adversaire(s)</th><th>Résultat</th>
-                            <th class="num">Score</th><th>Manches</th></tr></thead>
+                            <th class="num">Score</th><th>Manches</th><th class="num">Points</th></tr></thead>
                           <tbody>${games
                             .map(
                               (game) => `
@@ -487,7 +507,11 @@ const renderPlayer = async (id, params) => {
                                       ? `Double${game.partner ? ` avec ${playerLink(game.partner, context)}` : ''}`
                                       : 'Simple'
                                   }</td>
-                                  <td>${players(game.opponents, context)}</td>
+                                  <td>${players(game.opponents, context)}${
+                                    game.opponentPoints === null
+                                      ? ''
+                                      : ` <span class="muted">(${escape(game.opponentPoints)} pts)</span>`
+                                  }</td>
                                   <td class="${game.result === 'WON' ? 'won' : game.result === 'LOST' ? 'lost' : ''}">${
                                     game.result === 'WON'
                                       ? 'Victoire'
@@ -497,13 +521,15 @@ const renderPlayer = async (id, params) => {
                                   }</td>
                                   <td class="num">${escape(score(game.scoreFor, game.scoreAgainst))}</td>
                                   <td class="muted">${escape(game.setDetails ?? '')}</td>
+                                  <td class="num">${game.type === 'DOUBLE' ? '' : pointsDelta(game.pointsDelta)}</td>
                                 </tr>`
                             )
                             .join('')}</tbody>
                         </table>`
                   }
                 </section>`
-            })
+              }
+            )
             .join('')
     }`
 }
@@ -517,6 +543,27 @@ const posterFormats = [
   ['facebook-link', 'Facebook lien (1.91:1)'],
 ]
 
+/* Each kind of poster is served by its own preview endpoint. */
+const posterKinds = {
+  encounters: {
+    label: 'Rencontres',
+    path: '/api/graphics/encounters-poster/preview',
+    file: 'affiche',
+  },
+  'top-performances': {
+    label: 'Top perfs',
+    path: '/api/graphics/top-performances-poster/preview',
+    file: 'top-perfs',
+  },
+  'monthly-progression': {
+    label: 'Top progressions du mois',
+    path: '/api/graphics/monthly-progression-poster/preview',
+    file: 'top-progressions',
+    /* Built from the club ranking, not from a championship day. */
+    club: true,
+  },
+}
+
 const renderPoster = async (params) => {
   const context = {
     season: params.get('season') ?? currentSeason(),
@@ -524,25 +571,47 @@ const renderPoster = async (params) => {
     category: params.get('category') ?? 'senior',
     dayNumber: params.get('dayNumber') ?? undefined,
   }
+  const kind = posterKinds[params.get('kind')]
+    ? params.get('kind')
+    : 'encounters'
   const options = {
+    kind,
     format: params.get('format') ?? posterFormats[0][0],
     title: params.get('title') || undefined,
     subtitle: params.get('subtitle') || undefined,
   }
-  const previewUrl = `/api/graphics/encounters-poster/preview?${query({
-    ...context,
-    ...options,
+  const { kind: _kind, ...previewOptions } = options
+  const clubPoster = posterKinds[kind].club === true
+  const previewUrl = `${posterKinds[kind].path}?${query({
+    ...(clubPoster ? {} : context),
+    ...previewOptions,
   })}`
 
   app.innerHTML = `
-    <a href="#/calendar?${query({
-      season: context.season,
-      phase: context.phase,
-      category: context.category,
-    })}" class="back">← Retour au calendrier</a>
-    <h1>Affiche${context.dayNumber ? ` · Journée ${escape(context.dayNumber)}` : ''}</h1>
-    <p class="muted">${escape(categoryLabels[context.category])} · Phase ${context.phase} · Saison ${escape(context.season)}</p>
+    ${
+      clubPoster
+        ? '<a href="#/ranking" class="back">← Retour au classement du club</a>'
+        : `<a href="#/calendar?${query({
+            season: context.season,
+            phase: context.phase,
+            category: context.category,
+          })}" class="back">← Retour au calendrier</a>`
+    }
+    <h1>${kind === 'encounters' ? 'Affiche' : escape(posterKinds[kind].label)}${context.dayNumber && !clubPoster ? ` · Journée ${escape(context.dayNumber)}` : ''}</h1>
+    <p class="muted">${
+      clubPoster
+        ? `Saison ${escape(currentSeason())}`
+        : `${escape(categoryLabels[context.category])} · Phase ${context.phase} · Saison ${escape(context.season)}`
+    }</p>
     <form class="poster-options card">
+      <label>Affiche
+        <select name="kind">${Object.entries(posterKinds)
+          .map(
+            ([name, { label }]) =>
+              `<option value="${name}" ${name === kind ? 'selected' : ''}>${escape(label)}</option>`
+          )
+          .join('')}</select>
+      </label>
       <label>Format
         <select name="format">${posterFormats
           .map(
@@ -641,7 +710,7 @@ const renderPoster = async (params) => {
       })
       const link = document.createElement('a')
       link.href = dataUrl
-      link.download = `affiche-${context.dayNumber ? `j${context.dayNumber}-` : ''}${options.format}.png`
+      link.download = `${posterKinds[kind].file}-${context.dayNumber && !clubPoster ? `j${context.dayNumber}-` : ''}${options.format}.png`
       link.click()
     } catch (error) {
       errorBox.textContent = `Export impossible : ${error.message}`
@@ -649,6 +718,79 @@ const renderPoster = async (params) => {
     } finally {
       download.disabled = false
     }
+  })
+}
+
+const rankingSorts = [
+  ['virtualPoints', 'Points virtuels'],
+  ['seasonPoints', 'Progression saison'],
+  ['pendingPoints', 'Progression du mois'],
+]
+
+const signedPoints = (points) =>
+  `<span class="${points > 0 ? 'won' : points < 0 ? 'lost' : 'muted'}">${
+    points > 0 ? '+' : ''
+  }${escape(points.toLocaleString('fr-FR'))}</span>`
+
+const renderRanking = async (params) => {
+  const sort = params.get('sort') ?? 'virtualPoints'
+  const ranking = await api(`/api/players/ranking?${query({ sort })}`)
+  const context = { season: ranking.season, phase: currentPhase() }
+  const syncedAt =
+    ranking.syncedAt === null
+      ? 'parties jamais synchronisées'
+      : `parties synchronisées le ${new Date(ranking.syncedAt).toLocaleString(
+          'fr-FR',
+          { dateStyle: 'short', timeStyle: 'short' }
+        )}`
+
+  app.innerHTML = `
+    <h1>Classement du club</h1>
+    <p class="muted">${escape(ranking.clubName ?? ranking.clubNumber)} · Saison ${escape(ranking.season)}
+      · ${escape(syncedAt)}</p>
+    <p class="muted">Les points virtuels ajoutent aux points mensuels la valeur des parties
+      pas encore validées par la fédération, toutes compétitions confondues.</p>
+    <p><a href="#/poster?${query({ kind: 'monthly-progression' })}">Affiche du top 5 des progressions du mois</a></p>
+    <form class="ranking-sort">
+      ${rankingSorts
+        .map(
+          ([value, label]) =>
+            `<label><input type="radio" name="sort" value="${value}" ${
+              value === sort ? 'checked' : ''
+            } /> ${label}</label>`
+        )
+        .join('')}
+    </form>
+    ${
+      ranking.players.length === 0
+        ? '<p class="card muted">Aucun joueur : lance une synchronisation FFTT pour télécharger les parties.</p>'
+        : `<table>
+            <thead><tr><th>#</th><th>Joueur</th><th class="num">Mensuels</th>
+              <th class="num">Virtuels</th><th class="num">Mois</th><th class="num">Saison</th>
+              <th class="num">Parties</th></tr></thead>
+            <tbody>${ranking.players
+              .map(
+                (entry) => `
+                  <tr>
+                    <td>${entry.rank}</td>
+                    <td>${playerLink(entry.player, context)}</td>
+                    <td class="num">${escape(entry.monthlyPoints.toLocaleString('fr-FR'))}</td>
+                    <td class="num"><strong>${escape(entry.virtualPoints.toLocaleString('fr-FR'))}</strong></td>
+                    <td class="num">${signedPoints(entry.pendingPoints)}</td>
+                    <td class="num">${signedPoints(entry.seasonPoints)}</td>
+                    <td class="num">${entry.playedGames}${
+                      entry.pendingGames === 0
+                        ? ''
+                        : ` <span class="muted" title="Parties pas encore validées">(${entry.pendingGames} en attente)</span>`
+                    }</td>
+                  </tr>`
+              )
+              .join('')}</tbody>
+          </table>`
+    }`
+
+  app.querySelector('.ranking-sort').addEventListener('change', (event) => {
+    location.hash = `#/ranking?${query({ sort: event.target.value })}`
   })
 }
 
@@ -661,6 +803,7 @@ const routes = [
   [/^\/team\/([^/]+)$/, ([, id], params) => renderTeam(id, params)],
   [/^\/player\/([^/]+)$/, ([, id], params) => renderPlayer(id, params)],
   [/^\/poster$/, (_, params) => renderPoster(params)],
+  [/^\/ranking$/, (_, params) => renderRanking(params)],
 ]
 
 const route = async () => {

@@ -1,7 +1,16 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import type { operations } from '../../types/api.js'
+import type { components, operations } from '../../types/api.js'
 import { mapPlayerDetails } from './mapper.js'
-import { phaseFromDate, seasonNameFromDate } from '../seasons/season.js'
+import {
+  buildClubRanking,
+  latestSync,
+  type ClubRankingSort,
+} from './ranking.js'
+import {
+  phaseFromDate,
+  seasonNameFromDate,
+  seasonStartYear,
+} from '../seasons/season.js'
 import { type AppServices, services } from '../../services.js'
 
 const uuidPattern =
@@ -29,5 +38,55 @@ export const createGetPlayerHandler = (appServices: AppServices = services) => {
     }
 
     return reply.send(mapPlayerDetails(details, criteria))
+  }
+}
+
+type GetClubRankingRequest = FastifyRequest<{
+  Querystring: NonNullable<operations['getClubRanking']['parameters']['query']>
+}>
+
+type ClubRanking = components['schemas']['ClubRanking']
+
+/**
+ * Ranking of the followed club for the current season, `undefined` when no
+ * club is followed.
+ */
+export const loadClubRanking = async (
+  appServices: AppServices,
+  sort: ClubRankingSort = 'virtualPoints'
+): Promise<ClubRanking | undefined> => {
+  const clubNumber = appServices.followedClubNumber
+  if (clubNumber === undefined) {
+    return undefined
+  }
+
+  const season = seasonNameFromDate()
+  const seasonStart = `${seasonStartYear(season)}-07-01`
+  const rows = await appServices.players.findClubRanking(
+    clubNumber,
+    seasonStart
+  )
+
+  return {
+    clubNumber,
+    clubName: rows.clubName,
+    season,
+    syncedAt: latestSync(rows),
+    players: buildClubRanking(rows, sort),
+  }
+}
+
+export const createGetClubRankingHandler = (
+  appServices: AppServices = services
+) => {
+  return async (request: GetClubRankingRequest, reply: FastifyReply) => {
+    const ranking = await loadClubRanking(appServices, request.query.sort)
+    if (ranking === undefined) {
+      return reply.code(400).send({
+        message: 'A followed club is required, through FFTT_CLUB_NUMBER',
+      })
+    }
+
+    return reply.send(ranking)
   }
 }

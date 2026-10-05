@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { db, type Database } from '../../db/index.js'
 import {
   clubs,
@@ -6,6 +6,7 @@ import {
   encounter_lineup,
   encounter_matches,
   encounters,
+  player_games,
   players,
   pools,
   seasons,
@@ -81,9 +82,8 @@ export const buildFindPlayerDetails =
         pool: { with: { division: true } },
         homeTeam: { with: { club: true } },
         awayTeam: { with: { club: true } },
-        lineup: {
-          where: eq(encounter_lineup.player_id, playerId),
-        },
+        // The whole lineup: the points of the opponents are needed too.
+        lineup: true,
         matches: {
           orderBy: asc(encounter_matches.number),
           with: {
@@ -106,3 +106,69 @@ export const findPlayerDetails = buildFindPlayerDetails(db)
 export type PlayerDetailsResult = NonNullable<
   Awaited<ReturnType<typeof findPlayerDetails>>
 >
+
+/**
+ * Club players whose individual games are synchronized, with their games of
+ * the season starting on `seasonStart` (`YYYY-MM-DD`).
+ */
+export const buildFindClubRanking =
+  (database: Database) => async (clubNumber: string, seasonStart: string) => {
+    const [club] = await database
+      .select({ id: clubs.id, name: clubs.name })
+      .from(clubs)
+      .where(eq(clubs.numero, clubNumber))
+    if (club === undefined) {
+      return { clubName: null, players: [], games: [] }
+    }
+
+    const rankedPlayers = await database
+      .select({
+        id: players.id,
+        firstName: players.firstName,
+        lastName: players.lastName,
+        licenseNumber: players.licenseNumber,
+        monthlyPoints: players.monthlyPoints,
+        gamesSyncedAt: players.gamesSyncedAt,
+      })
+      .from(players)
+      .where(
+        and(
+          eq(players.clubId, club.id),
+          isNotNull(players.gamesSyncedAt),
+          isNotNull(players.monthlyPoints)
+        )
+      )
+
+    const games =
+      rankedPlayers.length === 0
+        ? []
+        : await database
+            .select({
+              playerId: player_games.player_id,
+              playedOn: player_games.played_on,
+              opponentPoints: player_games.opponent_points,
+              won: player_games.won,
+              forfeit: player_games.forfeit,
+              coefficient: player_games.coefficient,
+              validated: player_games.validated,
+              pointsResult: player_games.points_result,
+            })
+            .from(player_games)
+            .where(
+              and(
+                inArray(
+                  player_games.player_id,
+                  rankedPlayers.map((player) => player.id)
+                ),
+                gte(player_games.played_on, seasonStart)
+              )
+            )
+
+    return { clubName: club.name, players: rankedPlayers, games }
+  }
+
+export type FindClubRanking = ReturnType<typeof buildFindClubRanking>
+
+export const findClubRanking = buildFindClubRanking(db)
+
+export type ClubRankingRows = Awaited<ReturnType<FindClubRanking>>

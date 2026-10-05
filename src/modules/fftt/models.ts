@@ -214,12 +214,14 @@ export interface FfttLicense {
   nationalRank?: number | undefined
   points?: number | undefined
   ageCategory?: string | undefined
+  /** Official points of the latest monthly ranking. */
+  monthlyPoints?: number | undefined
+  previousMonthlyPoints?: number | undefined
+  /** Points the season started with. */
+  initialPoints?: number | undefined
 }
 
 export interface FfttLicenseDetails extends FfttLicense {
-  monthlyPoints?: number | undefined
-  previousMonthlyPoints?: number | undefined
-  initialPoints?: number | undefined
   mutationDate?: FfttDate | undefined
   nationality?: string | undefined
   refereeGrade?: string | undefined
@@ -239,15 +241,21 @@ export interface FfttPlayerMatch {
   resultPoints?: number | undefined
   eventCoefficient?: number | undefined
   opponentOfficialRanking?: string | undefined
+  gameId?: string | undefined
 }
 
+/** A game known to SPID, whether or not it is validated yet. */
 export interface FfttPlayerResult {
   date?: FfttDate | undefined
   opponentName: string
+  opponentLicenseNumber?: string | undefined
+  /** Points of the opponent when the game was played. */
   opponentRanking?: string | undefined
   eventLabel?: string | undefined
+  eventCoefficient?: number | undefined
   victory: 'V' | 'D'
   isForfeit: boolean
+  gameId?: string | undefined
 }
 
 export interface FfttRankingHistory {

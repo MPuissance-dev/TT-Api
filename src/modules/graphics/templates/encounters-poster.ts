@@ -1,7 +1,15 @@
 import type { ImageFormat, PosterDensity } from '../formats.js'
 import { loadEmbeddedFonts, type EmbeddedFonts } from '../fonts.js'
+import { loadEmbeddedLogo } from '../logo.js'
 import type { PosterEncounter, PosterTeam } from '../view-model.js'
 import { hasKnownTime } from '../../divisions/schedule.js'
+import {
+  defaultOverline,
+  escapeHtml,
+  renderPosterDocument,
+} from './poster-shell.js'
+
+export { escapeHtml } from './poster-shell.js'
 
 export interface EncountersPosterInput {
   readonly encounters: PosterEncounter[]
@@ -15,18 +23,11 @@ export interface EncountersPosterInput {
   /** FFTT number of the club whose teams and wins are emphasised. */
   readonly highlightedClubNumber?: string | undefined
   readonly fonts?: EmbeddedFonts | undefined
+  /** Logo data URI. Defaults to the logo of the graphic directory, `null` disables it. */
+  readonly logo?: string | null | undefined
+  /** Small caps line above the title. */
+  readonly overline?: string | undefined
 }
-
-const htmlEscapes: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}
-
-export const escapeHtml = (value: string): string =>
-  value.replaceAll(/[&<>"']/g, (character) => htmlEscapes[character]!)
 
 /**
  * Encounter dates are Paris wall-clock times stored on the UTC calendar, so
@@ -57,10 +58,18 @@ const formatPlayedAt = (playedAt: string): string => {
   return hasKnownTime(date) ? `${day} · ${formatTime(date)}` : day
 }
 
-const formatScore = (encounter: PosterEncounter): string =>
-  encounter.status === 'PLAYED'
-    ? `${String(encounter.homeScore ?? 0)} - ${String(encounter.awayScore ?? 0)}`
-    : 'VS'
+/** The winning side is emphasised, the losing one dimmed; a draw keeps both. */
+const renderScore = (encounter: PosterEncounter): string => {
+  if (encounter.status !== 'PLAYED') {
+    return `<div class="score pending">VS</div>`
+  }
+  const home = encounter.homeScore ?? 0
+  const away = encounter.awayScore ?? 0
+  const side = (score: number, other: number) =>
+    `<span class="${score < other ? 'loser' : 'winner'}">${String(score)}</span>`
+
+  return `<div class="score">${side(home, away)}<span class="separator">-</span>${side(away, home)}</div>`
+}
 
 const statusLabels: Record<PosterEncounter['status'], string> = {
   PLAYED: 'Terminé',
@@ -133,6 +142,14 @@ const renderTeam = (
     </div>`
 }
 
+/** The FFTT often repeats the pool in the division label ("… Poule 2 · Poule 2"). */
+export const formatCompetition = (
+  encounter: Pick<PosterEncounter, 'division' | 'pool'>
+): string =>
+  encounter.division.toLowerCase().includes(encounter.pool.toLowerCase())
+    ? encounter.division
+    : `${encounter.division} · ${encounter.pool}`
+
 const renderEncounter = (
   encounter: PosterEncounter,
   highlightedClubNumber: string | undefined,
@@ -140,17 +157,22 @@ const renderEncounter = (
 ): string => {
   const win = isHighlightedClubWin(encounter, highlightedClubNumber)
   const status = win ? 'Victoire' : statusLabels[encounter.status]
+  const statusClass = win ? 'win' : encounter.status.toLowerCase()
+  const club =
+    isClubTeam(encounter.homeTeam, highlightedClubNumber) ||
+    isClubTeam(encounter.awayTeam, highlightedClubNumber)
+  const classes = ['card', ...(club ? ['club'] : []), ...(win ? ['win'] : [])]
 
-  return `<article class="card${win ? ' win' : ''}">
+  return `<article class="${classes.join(' ')}">
     <div class="card-meta">
-      <span>${escapeHtml(encounter.division)} · ${escapeHtml(encounter.pool)}</span>
+      <span>${escapeHtml(formatCompetition(encounter))}</span>
       <span>${escapeHtml(formatPlayedAt(encounter.playedAt))}</span>
     </div>
     <div class="card-body">
       ${renderTeam(encounter.homeTeam, 'left', highlightedClubNumber, density)}
       <div class="score-block">
-        <div class="score">${escapeHtml(formatScore(encounter))}</div>
-        <div class="status">${escapeHtml(status)}</div>
+        ${renderScore(encounter)}
+        <div class="status ${statusClass}">${escapeHtml(status)}</div>
       </div>
       ${renderTeam(encounter.awayTeam, 'right', highlightedClubNumber, density)}
     </div>
@@ -160,60 +182,8 @@ const renderEncounter = (
 const renderEmptyState = (): string =>
   `<div class="empty">Aucune rencontre à afficher</div>`
 
-/**
- * The stylesheet is driven by CSS custom properties so that a single set of
- * rules covers every format: the template only recomputes the scale factors.
- */
-const renderStyles = (format: ImageFormat, fonts: EmbeddedFonts): string => {
-  // 1080 px wide is the reference design; wider formats scale proportionally.
-  const scale = ((format.width / 1080) * format.textScale).toFixed(4)
-
-  return `${fonts.css}
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: ${String(format.width)}px;
-      height: ${String(format.height)}px;
-      overflow: hidden;
-    }
-    body {
-      --scale: ${scale};
-      --unit: calc(var(--scale) * 1px);
-      /* Club colours: black, white and blue RGB(70, 144, 180). */
-      --club-blue: #4690b4;
-      --club-blue-dark: #2c6482;
-      --text: #ffffff;
-      --text-muted: #a3a3a3;
-      --text-soft: #d4d4d4;
-      font-family: ${fonts.fontFamily};
-      color: var(--text);
-      background: linear-gradient(160deg, #000000 0%, #141414 55%, #000000 100%);
-      -webkit-font-smoothing: antialiased;
-    }
-    .poster {
-      width: 100%;
-      height: 100%;
-      padding: calc(56 * var(--unit));
-      display: flex;
-      flex-direction: column;
-      gap: calc(32 * var(--unit));
-    }
-    .header { display: flex; flex-direction: column; gap: calc(8 * var(--unit)); }
-    .title {
-      font-size: calc(64 * var(--unit));
-      font-weight: 800;
-      line-height: 1.05;
-      letter-spacing: calc(-1 * var(--unit));
-    }
-    .subtitle { font-size: calc(26 * var(--unit)); color: var(--text-muted); }
-    .accent {
-      width: calc(96 * var(--unit));
-      height: calc(6 * var(--unit));
-      background: var(--club-blue);
-      border-radius: 999px;
-      margin-top: calc(12 * var(--unit));
-    }
+/** Styles of the encounter cards; the frame comes from the poster shell. */
+const renderCardStyles = (): string => `
     .cards {
       flex: 1;
       display: flex;
@@ -279,17 +249,47 @@ const renderStyles = (format: ImageFormat, fonts: EmbeddedFonts): string => {
       color: var(--text-muted);
       line-height: 1.3;
     }
-    .score-block { text-align: center; }
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: calc(6 * var(--unit));
+    }
     .score {
+      display: flex;
+      align-items: baseline;
+      gap: calc(10 * var(--unit));
+      padding: calc(2 * var(--unit)) calc(20 * var(--unit));
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: calc(1 * var(--unit)) solid rgba(255, 255, 255, 0.1);
       font-size: calc(48 * var(--unit));
       font-weight: 900;
       white-space: nowrap;
     }
+    .score .loser { color: var(--text-muted); font-weight: 700; }
+    .score .separator { color: var(--text-muted); font-weight: 400; }
+    .score.pending { color: var(--club-blue); }
     .status {
-      font-size: calc(17 * var(--unit));
+      padding: calc(2 * var(--unit)) calc(12 * var(--unit));
+      border-radius: 999px;
+      border: calc(1.5 * var(--unit)) solid transparent;
+      font-size: calc(15 * var(--unit));
+      font-weight: 700;
+      letter-spacing: calc(1 * var(--unit));
       color: var(--text-muted);
       text-transform: uppercase;
+      white-space: nowrap;
     }
+    .status.played { background: rgba(255, 255, 255, 0.1); }
+    .status.scheduled { border-color: var(--club-blue); color: var(--club-blue); }
+    .status.reported {
+      border-color: var(--text-muted);
+      text-decoration: line-through;
+    }
+    .status.win { background: var(--text); color: var(--club-blue-dark); }
+    /* Thin blue edge on every encounter of the club, win or not. */
+    .card.club { box-shadow: inset calc(6 * var(--unit)) 0 0 var(--club-blue); }
 .card.win {
       background: linear-gradient(
         135deg,
@@ -297,7 +297,9 @@ const renderStyles = (format: ImageFormat, fonts: EmbeddedFonts): string => {
         var(--club-blue-dark) 100%
       );
       border-color: rgba(255, 255, 255, 0.35);
-      box-shadow: 0 0 calc(24 * var(--unit)) rgba(70, 144, 180, 0.35);
+      box-shadow:
+        inset calc(6 * var(--unit)) 0 0 var(--text),
+        0 0 calc(24 * var(--unit)) rgba(70, 144, 180, 0.35);
     }
     /* On the blue card, the club's own blue would vanish: everything is white. */
     .card.win .card-meta,
@@ -305,53 +307,59 @@ const renderStyles = (format: ImageFormat, fonts: EmbeddedFonts): string => {
     .card.win .lineup { color: rgba(255, 255, 255, 0.8); }
     .card.win .team.highlight .team-name,
     .card.win .score { color: var(--text); }
-    .card.win .status { color: var(--text); font-weight: 800; }
-    .empty {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: calc(32 * var(--unit));
-      color: var(--text-muted);
+    .card.win .score {
+      background: rgba(0, 0, 0, 0.18);
+      border-color: rgba(255, 255, 255, 0.25);
     }
-    .footer {
-      display: flex;
-      justify-content: space-between;
-      font-size: calc(20 * var(--unit));
-      color: #737373;
-    }
-    body.compact .poster { padding: calc(40 * var(--unit)); gap: calc(22 * var(--unit)); }
-    body.compact .title { font-size: calc(52 * var(--unit)); }
+    .card.win .score .loser,
+    .card.win .score .separator { color: rgba(255, 255, 255, 0.7); }
     body.compact .cards { gap: calc(16 * var(--unit)); }
     body.compact .card {
       padding: calc(18 * var(--unit)) calc(24 * var(--unit));
       gap: calc(10 * var(--unit));
     }
-    body.dense .poster { padding: calc(44 * var(--unit)); gap: calc(20 * var(--unit)); }
-    body.dense .header { gap: calc(4 * var(--unit)); }
-    body.dense .title { font-size: calc(52 * var(--unit)); }
-    body.dense .subtitle { font-size: calc(22 * var(--unit)); }
-    body.dense .accent { margin-top: calc(6 * var(--unit)); }
-    body.dense .cards { gap: calc(10 * var(--unit)); }
+    body.dense .cards { gap: calc(16 * var(--unit)); }
     body.dense .card {
-      padding: calc(12 * var(--unit)) calc(24 * var(--unit));
+      padding: calc(10 * var(--unit)) calc(24 * var(--unit));
       gap: calc(4 * var(--unit));
       border-radius: calc(18 * var(--unit));
     }
     body.dense .card-meta { font-size: calc(17 * var(--unit)); }
     body.dense .team-name { font-size: calc(30 * var(--unit)); }
-    body.dense .score { font-size: calc(38 * var(--unit)); line-height: 1.1; }
-    body.dense .status { font-size: calc(13 * var(--unit)); line-height: 1.2; }
-    body.dense .footer { font-size: calc(18 * var(--unit)); }`
-}
+    body.dense .score {
+      font-size: calc(36 * var(--unit));
+      line-height: 1;
+      padding: 0 calc(16 * var(--unit));
+    }
+    body.dense .score-block { gap: calc(3 * var(--unit)); }
+    body.dense .status {
+      font-size: calc(12 * var(--unit));
+      line-height: 1.1;
+      padding: 0 calc(10 * var(--unit));
+    }
+    body.columns-2 .cards {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(var(--rows), auto);
+      align-content: center;
+      column-gap: calc(20 * var(--unit));
+    }
+    /* Half-width cards: a lighter score leaves more room to the team names. */
+    body.columns-2 .card-body { gap: calc(12 * var(--unit)); }
+    body.columns-2 .team-name { font-size: calc(27 * var(--unit)); }
+    body.columns-2 .score { font-size: calc(32 * var(--unit)); padding: 0 calc(12 * var(--unit)); }`
 
-/** Builds the standalone HTML document rendered by the headless browser. */
+/** Builds the standalone HTML document of the encounters of a day. */
 export const renderEncountersPoster = (
   input: EncountersPosterInput
 ): string => {
   const { encounters, format, highlightedClubName, highlightedClubNumber } =
     input
   const fonts = input.fonts ?? loadEmbeddedFonts()
+  const logo = input.logo === undefined ? loadEmbeddedLogo() : input.logo
+  const overline = input.overline ?? defaultOverline
+  const dayNumber = encounters[0]?.championshipDayNumber ?? null
   const visible = encounters.slice(0, format.maxEncounters)
   const hiddenCount = encounters.length - visible.length
 
@@ -367,25 +375,22 @@ export const renderEncountersPoster = (
           )
           .join('')
 
-  return `<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<style>${renderStyles(format, fonts)}</style>
-</head>
-<body class="${format.density}">
-<div class="poster">
-  <header class="header">
-    <div class="title">${escapeHtml(title)}</div>
-    ${subtitle === '' ? '' : `<div class="subtitle">${escapeHtml(subtitle)}</div>`}
-    <div class="accent"></div>
-  </header>
-  <main class="cards">${cards}</main>
-  <footer class="footer">
-    <span>${escapeHtml(highlightedClubName ?? '')}</span>
-    <span>${hiddenCount > 0 ? `+${String(hiddenCount)} autre${hiddenCount > 1 ? 's' : ''}` : ''}</span>
-  </footer>
-</div>
-</body>
-</html>`
+  return renderPosterDocument({
+    format,
+    fonts,
+    logo,
+    overline,
+    title,
+    subtitle,
+    dayNumber,
+    styles: renderCardStyles(),
+    content: cards,
+    mainClass: 'cards',
+    bodyStyle: `--rows: ${String(Math.max(Math.ceil(visible.length / format.columns), 1))}`,
+    footerStart: highlightedClubName,
+    footerEnd:
+      hiddenCount > 0
+        ? `+${String(hiddenCount)} autre${hiddenCount > 1 ? 's' : ''}`
+        : '',
+  })
 }

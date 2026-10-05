@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import Fastify from 'fastify'
+import Fastify, { type FastifyError } from 'fastify'
 import env from '@fastify/env'
 import fastifyStatic from '@fastify/static'
 import { createEncountersRouter } from './modules/encounters/router.js'
@@ -111,7 +111,12 @@ export const createServer = async ({
       .after()
   }
 
-  fastify.setErrorHandler((error, request, reply) => {
+  fastify.setErrorHandler<FastifyError>((error, request, reply) => {
+    // A request rejected by its schema is the caller's mistake, not a crash.
+    if (error.validation !== undefined) {
+      return reply.status(400).send({ error: error.message })
+    }
+
     request.log.error(
       {
         err: error,

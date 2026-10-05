@@ -1,4 +1,4 @@
-import { lineupPosition, splitGameLabel } from '../mappers.js'
+import { lineupPosition, rankingPoints, splitGameLabel } from '../mappers.js'
 import type {
   FfttEncounter,
   FfttEncounterDetails,
@@ -14,6 +14,7 @@ export interface LineupMember {
   playerId: string
   teamId: string
   position: string | undefined
+  points: number | undefined
 }
 
 export interface ResolvedGame {
@@ -212,6 +213,11 @@ export const resolveEncounterSheet = async (
         playerId,
         teamId: side.teamId,
         position: lineupPosition(side.label, index),
+        points: rankingPoints(
+          side.label === 'home'
+            ? pair.homePlayerRanking
+            : pair.awayPlayerRanking
+        ),
       })
     }
   })

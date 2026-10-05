@@ -9,6 +9,7 @@ import {
   encounter_lineup,
   encounter_matches,
   encounters,
+  player_games,
   players,
   pool_team,
   team_ranking,
@@ -1055,4 +1056,147 @@ test('returns nothing when synchronizing an unknown encounter', async () => {
   )
 
   assert.equal(summary, undefined)
+})
+
+test('records the points printed on the result sheet for each player', async () => {
+  await synchronize()
+
+  const lineup = await database
+    .select({
+      points: encounter_lineup.points,
+      firstName: players.firstName,
+    })
+    .from(encounter_lineup)
+    .innerJoin(players, eq(encounter_lineup.player_id, players.id))
+    .orderBy(asc(players.firstName))
+
+  assert.deepEqual(lineup, [
+    { firstName: 'Alice', points: 1250 },
+    { firstName: 'Bob', points: 2071 },
+    { firstName: 'Chloé', points: null },
+  ])
+})
+
+test('downloads again a complete result sheet stored without its points', async () => {
+  await synchronize()
+  await database.update(encounter_lineup).set({ points: null })
+
+  const { fake, summary } = await synchronize()
+
+  assert.equal(fake.countCalls('getEncounterDetails'), 1)
+  assert.equal(summary.skippedSheets, 0)
+  const points = await database
+    .select({ points: encounter_lineup.points })
+    .from(encounter_lineup)
+  assert.ok(points.some((row) => row.points !== null))
+})
+
+test('downloads the games of the club competitors to compute their virtual points', async () => {
+  const scenario = buildScenario()
+  const [alice, chloe] = scenario.licensesByClub![mainClubNumber]!
+  alice!.type = 'T'
+  alice!.monthlyPoints = 1262
+  alice!.initialPoints = 1200
+  scenario.licensesByClub![opponentClubNumber]![0]!.type = 'T'
+  scenario.validatedGamesByLicense = {
+    [alice!.licenseNumber]: [
+      {
+        licenseNumber: alice!.licenseNumber,
+        result: 'V',
+        date: '14/09/2025',
+        opponentName: 'DURAND Bob',
+        resultPoints: 5,
+        eventCoefficient: 1,
+        gameId: '1',
+      },
+      {
+        licenseNumber: alice!.licenseNumber,
+        result: 'V',
+        date: '10/05/2025',
+        opponentName: 'LAST Season',
+        resultPoints: 40,
+        gameId: '0',
+      },
+    ],
+  }
+  scenario.gamesByLicense = {
+    [alice!.licenseNumber]: [
+      {
+        date: '14/09/2025',
+        opponentName: 'DURAND Bob',
+        opponentRanking: '1100',
+        victory: 'V',
+        isForfeit: false,
+        gameId: '1',
+      },
+      {
+        date: '28/09/2025',
+        opponentName: 'PETIT Denis',
+        opponentRanking: '1600',
+        victory: 'V',
+        isForfeit: false,
+        gameId: '2',
+      },
+    ],
+  }
+
+  const { summary, fake } = await synchronize(scenario)
+
+  assert.equal(summary.playerGames, 2)
+  // Only the competitors of the followed club are looked up.
+  assert.deepEqual(
+    fake.calls.filter((call) => /^list(Validated)?Games:/.test(call)).sort(),
+    [
+      `listGames:${alice!.licenseNumber}`,
+      `listValidatedGames:${alice!.licenseNumber}`,
+    ]
+  )
+
+  const [stored] = await database
+    .select()
+    .from(players)
+    .where(eq(players.ffttId, alice!.externalId))
+  assert.equal(stored?.licenseNumber, alice!.licenseNumber)
+  assert.equal(stored?.monthlyPoints, 1262)
+  assert.equal(stored?.initialPoints, 1200)
+  assert.notEqual(stored?.gamesSyncedAt, null)
+
+  const games = await database
+    .select({
+      playedOn: player_games.played_on,
+      validated: player_games.validated,
+      pointsResult: player_games.points_result,
+      opponentPoints: player_games.opponent_points,
+    })
+    .from(player_games)
+    .where(eq(player_games.player_id, stored!.id))
+    .orderBy(asc(player_games.played_on))
+  assert.deepEqual(games, [
+    {
+      playedOn: '2025-09-14',
+      validated: true,
+      pointsResult: 5,
+      opponentPoints: 1100,
+    },
+    {
+      playedOn: '2025-09-28',
+      validated: false,
+      pointsResult: null,
+      opponentPoints: 1600,
+    },
+  ])
+
+  const [chloeRow] = await database
+    .select({ gamesSyncedAt: players.gamesSyncedAt })
+    .from(players)
+    .where(eq(players.ffttId, chloe!.externalId))
+  assert.equal(chloeRow?.gamesSyncedAt, null)
+
+  // A new synchronization replaces the games instead of adding them again.
+  await synchronize(scenario)
+  const again = await database
+    .select({ id: player_games.id })
+    .from(player_games)
+    .where(eq(player_games.player_id, stored!.id))
+  assert.equal(again.length, 2)
 })

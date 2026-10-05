@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  rankingPoints,
   getGameWinner,
   lineupPosition,
   mapFfttClub,
@@ -39,14 +40,19 @@ test('mapFfttPlayer maps a license to the local player model', () => {
     clubNumber: '44123456',
     clubName: 'Mellinet TT',
     points: 1250,
+    monthlyPoints: 1262.5,
+    initialPoints: 1200,
   }
 
   assert.deepEqual(mapFfttPlayer(player, 'club-uuid'), {
     firstName: 'Alice',
     lastName: 'Martin',
     points: 1250,
+    licenseNumber: '4412345678',
     clubId: 'club-uuid',
     ffttId: '456',
+    monthlyPoints: 1262.5,
+    initialPoints: 1200,
   })
 })
 
@@ -146,4 +152,12 @@ test('mapFfttDivision carries the category of the championship', () => {
     mapFfttDivision({ ...input, label: 'Vétérans D2' }).category,
     'veteran'
   )
+})
+
+test('reads the points out of the ranking printed on a result sheet', () => {
+  assert.equal(rankingPoints('M 1821pts'), 1821)
+  assert.equal(rankingPoints('N°921- M 2071pts'), 2071)
+  assert.equal(rankingPoints('F 512 pts'), 512)
+  assert.equal(rankingPoints('M'), undefined)
+  assert.equal(rankingPoints(undefined), undefined)
 })

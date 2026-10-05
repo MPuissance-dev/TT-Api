@@ -1,11 +1,33 @@
 import type { FastifyPluginAsync } from 'fastify'
-import { createGetPlayerHandler } from './handler.js'
+import {
+  createGetClubRankingHandler,
+  createGetPlayerHandler,
+} from './handler.js'
 import { type AppServices, services } from '../../services.js'
 
 export const createPlayersRouter = (
   appServices: AppServices = services
 ): FastifyPluginAsync => {
   return async (fastify) => {
+    fastify.get(
+      '/ranking',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              sort: {
+                type: 'string',
+                enum: ['virtualPoints', 'seasonPoints', 'pendingPoints'],
+              },
+            },
+          },
+        },
+      },
+      createGetClubRankingHandler(appServices)
+    )
+
     fastify.get(
       '/:playerId',
       {

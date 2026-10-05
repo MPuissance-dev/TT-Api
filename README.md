@@ -185,6 +185,66 @@ la date change en cas de report et le `renc_id` n'est publie qu'une fois le matc
 joue. Un match reporte ou dont le resultat vient d'etre publie est donc mis a
 jour, jamais duplique.
 
+### Points gagnes ou perdus
+
+La page d'un joueur (`GET /api/players/:playerId`) donne, pour chaque partie en
+simple, les points gagnes ou perdus selon le bareme FFTT
+(`src/modules/players/points.ts`), leur somme par rencontre et sur la phase.
+
+- Les points utilises sont ceux imprimes sur la feuille de match (`M 1821pts`),
+  stockes dans `encounter_lineup.points` : ce sont eux qui servent au calcul
+  officiel, pas les points actuels du joueur.
+- Une victoire contre un joueur mieux classe est une perf, une defaite contre un
+  joueur moins bien classe une contre ; a egalite le bareme est le meme.
+- Les doubles ne comptent pas. Le coefficient est 1 (championnat par equipes
+  adultes), les autres competitions ne sont pas encore distinguees.
+- Si les points d'un des deux joueurs manquent sur la feuille, la partie n'est
+  pas comptee (`pointsDelta: null`).
+
+### Top perfs d'une journee
+
+`GET /api/encounters/top-performances?dayNumber=3` renvoie les plus grosses perfs
+des joueurs du club suivi (`FFTT_CLUB_NUMBER`) sur une journee
+(`src/modules/encounters/top-performances.ts`) :
+
+- une perf est une victoire en simple contre un adversaire qui a strictement plus
+  de points, d'apres les points de la feuille de match ;
+- les perfs sont classees par ecart de points decroissant, 3 par defaut
+  (`limit`, jusqu'a 10) ; un meme joueur peut apparaitre plusieurs fois ;
+- `season` et `phase` valent par defaut la saison et la phase en cours, pour ne
+  jamais melanger la meme journee des deux phases ;
+- les manches (`setsFor`, `setsAgainst`) sont comptees a partir du detail des
+  manches : la FFTT ne publie que le point rapporte a l'equipe (1-0).
+
+### Classement du club et points virtuels
+
+`GET /api/players/ranking` (page **Classement du club** de l'interface web)
+classe les joueurs du club suivi (`FFTT_CLUB_NUMBER`) par points virtuels, ou
+par progression avec `sort=seasonPoints` / `sort=pendingPoints`.
+
+- Les points mensuels (`pointm`) et de debut de saison (`initm`) viennent de la
+  liste des licencies du club (`xml_licence_b.php`), deja telechargee a chaque
+  synchronisation, et sont stockes sur `players`.
+- Les parties individuelles de la saison, toutes competitions confondues, sont
+  stockees dans `player_games` : `xml_partie_mysql.php` donne les parties
+  validees avec les points publies (`pointres`), `xml_partie.php` (SPID) toutes
+  les parties, y compris celles pas encore validees. Une partie SPID absente des
+  parties validees (rapprochement par `idpartie`, a defaut par date et
+  adversaire) est en attente.
+- Points virtuels = points mensuels + valeur des parties en attente, calculee
+  avec le bareme FFTT x coefficient de l'epreuve a partir des points mensuels du
+  joueur (`src/modules/players/virtual-points.ts`). Un classement mensuel prend
+  les parties jouees jusqu'au 4 : a partir du 5, les parties en attente des mois
+  precedents s'ajoutent aux points de reference.
+- `pendingPoints` : progression depuis le dernier classement mensuel ;
+  `seasonPoints` : points publies des parties validees de la saison + parties en
+  attente. Les forfaits et les parties contre « Absent » ne comptent pas.
+- Seuls les licencies traditionnels (`type` T) du club sont concernes : deux
+  requetes FFTT par joueur (environ 180 pour 90 competiteurs). `playerGames:
+  false` dans le corps de la synchronisation saute cette etape.
+- Limite : une partie validee apres la publication du classement mensuel n'est
+  ni en attente ni dans `pointm` ; elle n'est comptee qu'au classement suivant.
+
 ## Synchronisation FFTT
 
 ```bash
@@ -219,13 +279,16 @@ Corps de requete (tous les champs sont optionnels) :
 - `verifyAccess` : verifie l'autorisation de l'application aupres de la FFTT
 - `force` : re-telecharge aussi les feuilles de match deja completes et les
   clubs deja connus (voir ci-dessous)
+- `playerGames` : telecharge les parties individuelles des joueurs du club pour
+  les points virtuels (defaut `true`)
 
 Par defaut la synchronisation est incrementale :
 
 - la feuille d'une rencontre deja enregistree comme jouee, avec ses parties, et
   dont le score publie n'a pas change n'est pas re-telechargee (compteur
   `skippedSheets` du resume). Une rencontre forfait sans parties publiees est
-  toujours re-telechargee ;
+  toujours re-telechargee, tout comme une feuille enregistree sans les points
+  des joueurs (anterieure a leur prise en compte) ;
 - un club adverse deja en base n'est pas re-cherche aupres de la FFTT (seul le
   club synchronise est rafraichi) ;
 - consequence : les points des joueurs adverses ne sont rafraichis que lorsqu'une
@@ -338,10 +401,14 @@ inlines) ; c'est l'**interface web** qui l'affiche puis le convertit en PNG dans
 le navigateur, avec [modern-screenshot](https://github.com/qq15725/modern-screenshot).
 Le serveur n'a donc besoin d'aucun navigateur en production.
 
-Depuis le calendrier, le lien **Affiche** d'une journee ouvre la page
-`#/poster` : choix du format, titre et sous-titre optionnels, apercu a l'echelle
+Depuis le calendrier, les liens **Affiche** et **Top perfs** d'une journee
+ouvrent la page `#/poster` : choix de l'affiche (rencontres ou top perfs), du format, titre et sous-titre optionnels, apercu a l'echelle
 et bouton **Telecharger le PNG**. L'image est capturee a la taille exacte du
 format, quelle que soit la reduction de l'apercu a l'ecran.
+
+Depuis la page **Classement du club** (`#/ranking`), le lien **Affiche du top 5**
+ouvre l'affiche des meilleures progressions du mois (points virtuels gagnes
+depuis le dernier classement mensuel).
 
 La librairie est installee via npm et servie telle quelle sous
 `/vendor/modern-screenshot/`, sans etape de build.
@@ -351,9 +418,16 @@ La librairie est installee via npm et servie telle quelle sous
 | Methode | Route | Reponse |
 | --- | --- | --- |
 | `GET` | `/api/graphics/encounters-poster/preview` | `text/html` |
+| `GET` | `/api/graphics/top-performances-poster/preview` | `text/html` |
+| `GET` | `/api/graphics/monthly-progression-poster/preview` | `text/html` |
 
-Parametres en query string : `dayNumber`, `season`, `phase`, `category`,
-`format`, `title`, `subtitle`. C'est aussi la façon la plus rapide d'iterer sur
+Parametres en query string : `dayNumber` (obligatoire pour les top perfs),
+`season`, `phase`, `category`, `format`, `title`, `subtitle`. L'affiche des
+progressions du mois accepte seulement `format`, `title`, `subtitle` et `limit`
+(1 a 10, 5 par defaut) ; elle ne retient que les joueurs en progression
+(`pendingPoints > 0`). Les affiches
+partagent le meme cadre (`templates/poster-shell.ts` : fond, en-tete, logo et
+pied). C'est aussi la façon la plus rapide d'iterer sur
 le design dans un vrai navigateur :
 
 ```bash
@@ -364,11 +438,18 @@ open 'http://localhost:3000/api/graphics/encounters-poster/preview?dayNumber=3&f
 
 | Nom | Dimensions | Rencontres affichees |
 | --- | --- | --- |
-| `instagram-square` | 1080x1080 | 3 |
-| `instagram-portrait` (defaut) | 1080x1350 | 9 (dense) |
-| `instagram-story` | 1080x1920 | 6 |
-| `facebook-square` | 1200x1200 | 3 |
-| `facebook-link` | 1200x630 | 2 (compact) |
+| `instagram-square` | 1080x1080 | 9 |
+| `instagram-portrait` (defaut) | 1080x1350 | 9 |
+| `instagram-story` | 1080x1920 | 9 |
+| `facebook-square` | 1200x1200 | 9 |
+| `facebook-link` | 1200x630 | 9 (sur deux colonnes) |
+
+Tous les formats reprennent le design du portrait Instagram (mise en page
+`dense`) : nom des equipes, score, division et horaire, sans club ni
+composition. Seule la taille du texte change d'un format a l'autre, et
+l'apercu de lien Facebook, trop peu haut, range ses cartes sur deux colonnes
+(remplies de haut en bas, pour garder l'ordre par niveau). La poule n'est pas
+repetee quand le libelle de division la contient deja.
 
 Chaque format a sa propre capacite plutot qu'un redimensionnement global : les
 rencontres au-dela sont resumees par un `+N autres` en pied d'affiche.
@@ -397,7 +478,7 @@ remplie de bleu, texte en blanc et statut `Victoire` au lieu de `Termine`.
 
 Les couleurs reprennent celles du club (noir, blanc et bleu RGB(70, 144, 180),
 soit `#4690B4`). Elles sont definies en variables CSS en tete de la feuille de
-style de `templates/encounters-poster.ts` (`--club-blue`, `--text`...). Les derbys entre deux equipes du club ne sont pas concernes.
+style de `templates/poster-shell.ts` (`--club-blue`, `--text`...). Les derbys entre deux equipes du club ne sont pas concernes.
 
 ### Polices
 
@@ -405,6 +486,13 @@ Chaque navigateur a ses propres polices systeme. Depose tes fichiers
 `.woff2` dans `graphic/fonts/`, nommes `<Famille>-<graisse>.woff2` (par exemple
 `Barlow-700.woff2`) : ils sont inlines en base64 dans le document, donc le rendu
 est identique partout. Sans fichier, une pile systeme generique est utilisee.
+
+### Logo
+
+Le premier fichier `graphic/logo*` (`.jpeg`, `.png`, `.webp` ou `.svg`) est
+inline de la meme facon et affiche en haut a droite de l'affiche, decoupe en
+cercle. Un PNG ou SVG transparent reste preferable a un JPEG ; le fond noir d'un
+JPEG est fondu dans celui de l'affiche (`mix-blend-mode: lighten`).
 
 ### Variables d'environnement
 

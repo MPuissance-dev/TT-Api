@@ -68,6 +68,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChampionshipCalendar'
 
+  /api/encounters/top-performances:
+    get:
+      tags:
+        - Encounters
+      summary: Plus grosses perfs des joueurs du club sur une journée de championnat
+      description: >-
+        Une perf est une victoire en simple contre un adversaire qui a plus de
+        points. Les perfs sont classées de la plus grande différence de points
+        à la plus petite, d'après les points imprimés sur les feuilles de
+        match. Le club est celui de FFTT_CLUB_NUMBER.
+      operationId: getTopPerformances
+      parameters:
+        - name: dayNumber
+          in: query
+          required: true
+          description: Journée de championnat
+          schema:
+            type: number
+        - name: season
+          in: query
+          description: Saison au format 2025/2026. Par défaut, la saison en cours
+          schema:
+            type: string
+        - name: phase
+          in: query
+          description: Phase du championnat. Par défaut, la phase en cours
+          schema:
+            type: number
+            enum: [1, 2]
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DivisionCategory'
+        - name: limit
+          in: query
+          description: Nombre de perfs renvoyées. Par défaut, 3
+          schema:
+            type: number
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Perfs de la journée, éventuellement aucune
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopPerformances'
+        '400':
+          description: Aucun club suivi n'est configuré
+
   /api/encounters/{encounterId}:
     get:
       tags:
@@ -128,6 +178,38 @@ paths:
                 $ref: '#/components/schemas/TeamDetails'
         '404':
           description: Équipe inconnue
+
+  /api/players/ranking:
+    get:
+      tags:
+        - Players
+      summary: Classement des joueurs du club, avec leurs points virtuels et leur progression
+      description: >-
+        Les points virtuels ajoutent aux points mensuels officiels la valeur des
+        parties pas encore validées par la fédération, calculée selon le barème
+        FFTT à partir des points mensuels du joueur au moment de la partie. Les
+        parties individuelles (toutes compétitions) sont synchronisées depuis
+        SPID pour les licenciés traditionnels du club. Le club est celui de
+        FFTT_CLUB_NUMBER.
+      operationId: getClubRanking
+      parameters:
+        - name: sort
+          in: query
+          description: >-
+            Ordre du classement : points virtuels (par défaut), progression sur
+            la saison ou progression depuis le dernier classement mensuel
+          schema:
+            type: string
+            enum: [virtualPoints, seasonPoints, pendingPoints]
+      responses:
+        '200':
+          description: Joueurs du club, du premier au dernier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubRanking'
+        '400':
+          description: Aucun club suivi n'est configuré
 
   /api/players/{playerId}:
     get:
@@ -206,6 +288,93 @@ paths:
             text/html:
               schema:
                 type: string
+
+  /api/graphics/top-performances-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie le document HTML autonome de l'affiche des top perfs d'une journée
+      operationId: previewTopPerformancesPoster
+      parameters:
+        - name: dayNumber
+          in: query
+          required: true
+          schema:
+            type: number
+        - name: season
+          in: query
+          schema:
+            type: string
+        - name: phase
+          in: query
+          schema:
+            type: number
+            enum: [1, 2]
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DivisionCategory'
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
+  /api/graphics/monthly-progression-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie le document HTML autonome de l'affiche des meilleures progressions du mois
+      description: >-
+        Joueurs du club ayant gagné le plus de points depuis le dernier
+        classement mensuel (points virtuels moins points mensuels). Seules les
+        progressions positives sont affichées.
+      operationId: previewMonthlyProgressionPoster
+      parameters:
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Nombre de joueurs affichés. Par défaut, 5
+          schema:
+            type: number
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
 
 components:
   schemas:
@@ -293,6 +462,125 @@ components:
               description: Dimanche
               type: string
               format: date
+
+    TopPerformances:
+      type: object
+      required: [season, phase, category, dayNumber, performances]
+      properties:
+        season:
+          description: Saison au format 2025/2026
+          type: string
+        phase:
+          type: number
+          enum: [1, 2]
+        category:
+          $ref: '#/components/schemas/DivisionCategory'
+        dayNumber:
+          description: Journée de championnat
+          type: number
+        performances:
+          description: Perfs de la plus grande différence de points à la plus petite
+          type: array
+          items:
+            $ref: '#/components/schemas/TopPerformance'
+
+    TopPerformance:
+      type: object
+      required:
+        [rank, player, opponent, team, opponentTeam, encounter, division, pool, pointsDifference, pointsWon, setsFor, setsAgainst, setDetails]
+      properties:
+        rank:
+          description: Rang de la perf, à partir de 1
+          type: number
+        player:
+          description: Joueur du club, avec ses points imprimés sur la feuille de match
+          $ref: '#/components/schemas/Player'
+        opponent:
+          description: Adversaire battu, avec ses points imprimés sur la feuille de match
+          $ref: '#/components/schemas/Player'
+        team:
+          $ref: '#/components/schemas/TeamSummary'
+        opponentTeam:
+          $ref: '#/components/schemas/TeamSummary'
+        encounter:
+          $ref: '#/components/schemas/EncounterSummary'
+        division:
+          type: string
+        pool:
+          type: string
+        pointsDifference:
+          description: Points de l'adversaire moins ceux du joueur, toujours positif
+          type: number
+        pointsWon:
+          description: Points gagnés sur la partie selon le barème FFTT, coefficient 1
+          type: number
+        setsFor:
+          description: Manches gagnées par le joueur, déduites du détail des manches. null s'il est inconnu
+          type: number
+          nullable: true
+        setsAgainst:
+          description: Manches gagnées par l'adversaire, déduites du détail des manches. null s'il est inconnu
+          type: number
+          nullable: true
+        setDetails:
+          description: Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5
+          type: string
+          nullable: true
+
+    ClubRanking:
+      type: object
+      required: [clubNumber, clubName, season, syncedAt, players]
+      properties:
+        clubNumber:
+          type: string
+        clubName:
+          type: string
+          nullable: true
+        season:
+          description: Saison au format 2025/2026
+          type: string
+        syncedAt:
+          description: Dernière synchronisation des parties individuelles. null si elles ne l'ont jamais été
+          type: string
+          format: date-time
+          nullable: true
+        players:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubRankingEntry'
+
+    ClubRankingEntry:
+      type: object
+      required:
+        [rank, player, licenseNumber, monthlyPoints, virtualPoints, pendingPoints, seasonPoints, playedGames, pendingGames]
+      properties:
+        rank:
+          description: Rang dans le classement, à partir de 1
+          type: number
+        player:
+          description: Joueur, avec ses points virtuels
+          $ref: '#/components/schemas/Player'
+        licenseNumber:
+          type: string
+          nullable: true
+        monthlyPoints:
+          description: Points du dernier classement mensuel officiel
+          type: number
+        virtualPoints:
+          description: Points mensuels plus la valeur des parties pas encore validées
+          type: number
+        pendingPoints:
+          description: Points gagnés ou perdus depuis le dernier classement mensuel (parties pas encore validées)
+          type: number
+        seasonPoints:
+          description: Points gagnés ou perdus depuis le début de la saison, parties validées et en attente
+          type: number
+        playedGames:
+          description: Parties jouées sur la saison, forfaits exclus
+          type: number
+        pendingGames:
+          description: Parties pas encore validées par la fédération
+          type: number
 
     EncounterSearchRequest:
       type: object
@@ -591,10 +879,16 @@ components:
         record:
           description: Bilan de la phase, hors parties non jouées
           type: object
-          required: [encounters, singles, doubles]
+          required: [encounters, singles, doubles, pointsDelta]
           properties:
             encounters:
               description: Nombre de rencontres jouées
+              type: number
+            pointsDelta:
+              description: >-
+                Points gagnés (positif) ou perdus (négatif) sur la phase, somme
+                des parties en simple dont les points des deux joueurs sont
+                connus
               type: number
             singles:
               $ref: '#/components/schemas/GameRecord'
@@ -628,10 +922,17 @@ components:
 
     PlayerEncounter:
       type: object
-      required: [encounter, category, team, games]
+      required: [encounter, category, team, points, pointsDelta, games]
       properties:
         encounter:
           $ref: '#/components/schemas/EncounterSummary'
+        points:
+          description: Points du joueur imprimés sur la feuille de match, null s'ils sont inconnus
+          type: number
+          nullable: true
+        pointsDelta:
+          description: Points gagnés ou perdus sur la rencontre
+          type: number
         category:
           description: Championnat de la rencontre, senior, jeunes ou vétérans
           $ref: '#/components/schemas/DivisionCategory'
@@ -647,7 +948,7 @@ components:
     PlayerGame:
       type: object
       required:
-        [number, type, partner, opponents, result, scoreFor, scoreAgainst, setDetails]
+        [number, type, partner, opponents, result, scoreFor, scoreAgainst, setDetails, opponentPoints, pointsDelta]
       properties:
         number:
           description: Position de la partie sur la feuille de match
@@ -685,6 +986,18 @@ components:
         setDetails:
           description: Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5
           type: string
+          nullable: true
+        opponentPoints:
+          description: Points de l'adversaire imprimés sur la feuille de match, null en double ou s'ils sont inconnus
+          type: number
+          nullable: true
+        pointsDelta:
+          description: >-
+            Points gagnés (positif) ou perdus (négatif) sur la partie selon le
+            barème FFTT, coefficient 1 (championnat par équipes adultes). null
+            en double, pour une partie non jouée ou quand les points d'un des
+            joueurs sont inconnus
+          type: number
           nullable: true
 
     Team: 

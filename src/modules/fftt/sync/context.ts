@@ -24,6 +24,8 @@ export interface FfttSynchronizationSummary {
   matches: number
   /** Pool standings recorded. */
   rankings: number
+  /** Individual games of the club players, validated or not, of the season. */
+  playerGames: number
   unmatchedPlayers: number
   /**
    * Result sheets not downloaded again, because the stored encounter is already
@@ -114,6 +116,7 @@ export const createSynchronizationContext = (
     lineups: 0,
     matches: 0,
     rankings: 0,
+    playerGames: 0,
     unmatchedPlayers: 0,
     skippedSheets: 0,
     skippedEncounters: 0,

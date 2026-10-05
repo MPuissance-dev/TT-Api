@@ -3,7 +3,13 @@ import test from 'node:test'
 import { createServer } from '../../server.js'
 import { createTestDatabase } from '../../db/testing/test-database.js'
 import { seedDatabase } from '../../db/seed.js'
-import { encounter_lineup } from '../../db/schemas/index.js'
+import { eq } from 'drizzle-orm'
+import {
+  encounter_lineup,
+  player_games,
+  players,
+} from '../../db/schemas/index.js'
+import { seasonNameFromDate, seasonStartYear } from '../seasons/season.js'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -82,7 +88,7 @@ const setUp = async (t: test.TestContext) => {
     return { statusCode: response.statusCode, body: response.json() }
   }
 
-  return Object.assign(get, { database: testDatabase.database })
+  return Object.assign(get, { database: testDatabase.database, app })
 }
 
 test('GET /api/players/:playerId details the games of a player over a phase', async (t) => {
@@ -102,6 +108,8 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
     phase: 2,
     record: {
       encounters: 1,
+      // A perf against a player 100 points above.
+      pointsDelta: 10,
       singles: { won: 1, lost: 0 },
       doubles: { won: 1, lost: 0 },
     },
@@ -111,6 +119,8 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
         encounter: nationaleDay1,
         category: 'senior',
         team: paris1,
+        points: 500,
+        pointsDelta: 10,
         games: [
           {
             number: 1,
@@ -121,6 +131,8 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
             scoreFor: 3,
             scoreAgainst: 1,
             setDetails: '11/9 8/11 11/5 11/7',
+            opponentPoints: 600,
+            pointsDelta: 10,
           },
           {
             number: 2,
@@ -131,6 +143,9 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
             scoreFor: 3,
             scoreAgainst: 0,
             setDetails: null,
+            // Doubles do not count towards the individual points.
+            opponentPoints: null,
+            pointsDelta: null,
           },
         ],
       },
@@ -155,7 +170,11 @@ test('GET /api/players/:playerId reads the games from the side of the player', a
     scoreFor: 1,
     scoreAgainst: 3,
     setDetails: '9/11 11/8 5/11 7/11',
+    // A contre against a player 100 points below.
+    opponentPoints: 500,
+    pointsDelta: -8,
   })
+  assert.equal(body.record.pointsDelta, -8)
 })
 
 test('GET /api/players/:playerId counts the encounters a player only appears on the result sheet of', async (t) => {
@@ -169,6 +188,8 @@ test('GET /api/players/:playerId counts the encounters a player only appears on 
   ])
   assert.deepEqual(body.record, {
     encounters: 2,
+    // No points on the result sheets of bob's encounters.
+    pointsDelta: 0,
     singles: { won: 0, lost: 1 },
     doubles: { won: 1, lost: 0 },
   })
@@ -217,4 +238,136 @@ test('GET /api/players/:playerId covers every category and tells each encounter 
   )
   assert.deepEqual(body.teams, [{ team: paris1, appearances: 2 }])
   assert.equal(body.record.encounters, 2)
+})
+
+test('GET /api/players/ranking ranks the club players on their virtual points', async (t) => {
+  const get = await setUp(t)
+  const startYear = seasonStartYear(seasonNameFromDate())
+  const syncedAt = new Date('2026-10-05T08:00:00.000Z')
+
+  await get.database
+    .update(players)
+    .set({ monthlyPoints: 500, licenseNumber: '1', gamesSyncedAt: syncedAt })
+    .where(eq(players.id, alice.id))
+  await get.database
+    .update(players)
+    .set({ monthlyPoints: 520, licenseNumber: '2', gamesSyncedAt: syncedAt })
+    .where(eq(players.id, bob.id))
+
+  const gameOf = (playerId: string, playedOn: string) => ({
+    player_id: playerId,
+    played_on: playedOn,
+    opponent_name: 'ADVERSAIRE Test',
+    opponent_points: 800,
+    won: true,
+    validated: false,
+  })
+  await get.database.insert(player_games).values([
+    // A perf 300 points above, not validated yet: worth 22 points.
+    gameOf(alice.id, `${startYear}-09-27`),
+    {
+      ...gameOf(alice.id, `${startYear}-09-20`),
+      validated: true,
+      points_result: -5,
+    },
+    // Last season: ignored.
+    {
+      ...gameOf(bob.id, `${startYear}-05-10`),
+      validated: true,
+      points_result: 40,
+    },
+    { ...gameOf(bob.id, `${startYear}-09-27`), forfeit: true },
+  ])
+
+  const response = await get('/api/players/ranking')
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.body.clubNumber, 'P001')
+  assert.equal(response.body.clubName, 'TT Paris')
+  assert.equal(response.body.syncedAt, syncedAt.toISOString())
+  assert.deepEqual(response.body.players, [
+    {
+      rank: 1,
+      player: { id: alice.id, fullName: alice.fullName, points: 522 },
+      licenseNumber: '1',
+      monthlyPoints: 500,
+      virtualPoints: 522,
+      pendingPoints: 22,
+      seasonPoints: 17,
+      playedGames: 2,
+      pendingGames: 1,
+    },
+    {
+      rank: 2,
+      player: { id: bob.id, fullName: bob.fullName, points: 520 },
+      licenseNumber: '2',
+      monthlyPoints: 520,
+      virtualPoints: 520,
+      pendingPoints: 0,
+      seasonPoints: 0,
+      playedGames: 0,
+      pendingGames: 0,
+    },
+  ])
+
+  const byPending = await get('/api/players/ranking?sort=pendingPoints')
+  assert.deepEqual(
+    byPending.body.players.map((entry: { rank: number }) => entry.rank),
+    [1, 2]
+  )
+
+  const invalid = await get('/api/players/ranking?sort=unknown')
+  assert.equal(invalid.statusCode, 400)
+})
+
+test('GET /api/graphics/monthly-progression-poster/preview shows the players who won points this month', async (t) => {
+  const get = await setUp(t)
+  const startYear = seasonStartYear(seasonNameFromDate())
+  const syncedAt = new Date()
+
+  for (const [player, monthlyPoints] of [
+    [alice, 500],
+    [bob, 520],
+  ] as const) {
+    await get.database
+      .update(players)
+      .set({ monthlyPoints, gamesSyncedAt: syncedAt })
+      .where(eq(players.id, player.id))
+  }
+  await get.database.insert(player_games).values([
+    {
+      player_id: alice.id,
+      played_on: `${startYear}-09-27`,
+      opponent_name: 'ADVERSAIRE Test',
+      opponent_points: 800,
+      won: true,
+      validated: false,
+    },
+    {
+      player_id: bob.id,
+      played_on: `${startYear}-09-27`,
+      opponent_name: 'ADVERSAIRE Test',
+      opponent_points: 400,
+      won: false,
+      validated: false,
+    },
+  ])
+
+  const response = await get.app.inject({
+    method: 'GET',
+    url: '/api/graphics/monthly-progression-poster/preview?format=instagram-square',
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.headers['content-type'] as string, /text\/html/)
+  assert.ok(response.body.includes(alice.fullName))
+  assert.ok(response.body.includes('+22'))
+  // A player who lost points is left out.
+  assert.ok(!response.body.includes(bob.fullName))
+
+  const invalid = await get.app.inject({
+    method: 'GET',
+    url: '/api/graphics/monthly-progression-poster/preview?limit=20',
+  })
+  assert.equal(invalid.statusCode, 400)
 })

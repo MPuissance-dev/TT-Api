@@ -264,11 +264,13 @@ export const demoSeedData = {
       encounter_id: ids.encounters.nationaleDay1,
       player_id: ids.players.alice,
       team_id: ids.teams.paris1,
+      points: 500,
     },
     {
       encounter_id: ids.encounters.nationaleDay1,
       player_id: ids.players.clara,
       team_id: ids.teams.lyon1,
+      points: 600,
     },
     {
       encounter_id: ids.encounters.regionaleDay1,

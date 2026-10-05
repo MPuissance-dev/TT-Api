@@ -16,6 +16,7 @@ import {
 import { collectDivisions, synchronizeDivision } from './sync/divisions.js'
 import { synchronizeSingleEncounter } from './sync/encounters.js'
 import { encounterExternalId } from './mappers.js'
+import { synchronizePlayerGames } from './sync/player-games.js'
 import { upsertClub, upsertSeason } from './sync/repository.js'
 
 export type {
@@ -35,6 +36,11 @@ export interface FfttSynchronizationOptions {
    * an encounter already complete in the database keeps its stored sheet.
    */
   force?: boolean
+  /**
+   * Downloads the individual games of the club players, to compute their
+   * virtual points. Defaults to true; costs two FFTT requests per competitor.
+   */
+  playerGames?: boolean
 }
 
 const assertAuthorized = async (client: FfttClient) => {
@@ -100,10 +106,17 @@ export const createFfttSynchronizer = (
       force: options.force,
     })
 
-    await context.rosterOf(options.clubNumber)
+    const roster = await context.rosterOf(options.clubNumber)
     logger('FFTT club players synchronized', {
       count: context.synchronizedPlayerIds.size,
     })
+
+    if (options.playerGames !== false) {
+      await synchronizePlayerGames(context, roster)
+      logger('FFTT club player games synchronized', {
+        count: context.summary.playerGames,
+      })
+    }
 
     const sourceTeams = await client.listTeams(options.clubNumber)
     const divisions = collectDivisions(sourceTeams)

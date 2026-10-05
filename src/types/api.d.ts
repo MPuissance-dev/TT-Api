@@ -4,585 +4,867 @@
  */
 
 export interface paths {
-  '/api/encounters/encounters-search': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /** Recherche le détails des rencontres de championnat spécifiées */
-    post: operations['searchEncounters']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/encounters/calendar': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Calendrier d'une phase, avec le week-end de chaque journée de championnat */
-    get: operations['getChampionshipCalendar']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/encounters/{encounterId}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Détail d'une rencontre, avec les parties jouées quand la feuille de match est connue */
-    get: operations['getEncounter']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/teams/{teamId}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Détail d'une équipe sur une phase, avec son calendrier, le classement de sa poule et ses joueurs */
-    get: operations['getTeam']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/players/{playerId}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Détail d'un joueur sur une phase, toutes catégories confondues, avec ses équipes, son bilan et ses parties rencontre par rencontre */
-    get: operations['getPlayer']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/graphics/encounters-poster/preview': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /** Renvoie le document HTML autonome de l'affiche, converti en PNG par l'interface web */
-    get: operations['previewEncountersPoster']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
+    "/api/encounters/encounters-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recherche le détails des rencontres de championnat spécifiées */
+        post: operations["searchEncounters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendrier d'une phase, avec le week-end de chaque journée de championnat */
+        get: operations["getChampionshipCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/top-performances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plus grosses perfs des joueurs du club sur une journée de championnat
+         * @description Une perf est une victoire en simple contre un adversaire qui a plus de points. Les perfs sont classées de la plus grande différence de points à la plus petite, d'après les points imprimés sur les feuilles de match. Le club est celui de FFTT_CLUB_NUMBER.
+         */
+        get: operations["getTopPerformances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/encounters/{encounterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une rencontre, avec les parties jouées quand la feuille de match est connue */
+        get: operations["getEncounter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teams/{teamId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une équipe sur une phase, avec son calendrier, le classement de sa poule et ses joueurs */
+        get: operations["getTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/players/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Classement des joueurs du club, avec leurs points virtuels et leur progression
+         * @description Les points virtuels ajoutent aux points mensuels officiels la valeur des parties pas encore validées par la fédération, calculée selon le barème FFTT à partir des points mensuels du joueur au moment de la partie. Les parties individuelles (toutes compétitions) sont synchronisées depuis SPID pour les licenciés traditionnels du club. Le club est celui de FFTT_CLUB_NUMBER.
+         */
+        get: operations["getClubRanking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/players/{playerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un joueur sur une phase, toutes catégories confondues, avec ses équipes, son bilan et ses parties rencontre par rencontre */
+        get: operations["getPlayer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graphics/encounters-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Renvoie le document HTML autonome de l'affiche, converti en PNG par l'interface web */
+        get: operations["previewEncountersPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graphics/top-performances-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Renvoie le document HTML autonome de l'affiche des top perfs d'une journée */
+        get: operations["previewTopPerformancesPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graphics/monthly-progression-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renvoie le document HTML autonome de l'affiche des meilleures progressions du mois
+         * @description Joueurs du club ayant gagné le plus de points depuis le dernier classement mensuel (points virtuels moins points mensuels). Seules les progressions positives sont affichées.
+         */
+        get: operations["previewMonthlyProgressionPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
-export type webhooks = Record<string, never>
+export type webhooks = Record<string, never>;
 export interface components {
-  schemas: {
-    /**
-     * @description Catégorie du championnat. Par défaut, senior
-     * @enum {string}
-     */
-    DivisionCategory: 'senior' | 'youth' | 'veteran'
-    /**
-     * @description Format de sortie de l'image
-     * @enum {string}
-     */
-    ImageFormat:
-      | 'instagram-square'
-      | 'instagram-portrait'
-      | 'instagram-story'
-      | 'facebook-square'
-      | 'facebook-link'
-    /** @description Paramètres de l'affiche, passés en query string */
-    EncountersPosterRequest: {
-      /** @description Journée de championnat */
-      dayNumber?: number
-      /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
-      season?: string
-      /**
-       * @description Phase du championnat
-       * @enum {number}
-       */
-      phase?: 1 | 2
-      category?: components['schemas']['DivisionCategory']
-      format?: components['schemas']['ImageFormat']
-      /** @description Remplace le titre calculé automatiquement */
-      title?: string
-      /** @description Remplace le sous-titre calculé automatiquement */
-      subtitle?: string
-    }
-    ChampionshipCalendar: {
-      /** @description Saison au format 2025/2026 */
-      season: string
-      /** @enum {number} */
-      phase: 1 | 2
-      category: components['schemas']['DivisionCategory']
-      /** @description Journées de la phase, par numéro croissant */
-      days: components['schemas']['ChampionshipDay'][]
-    }
-    ChampionshipDay: {
-      /** @description Journée de championnat */
-      dayNumber: number
-      /** @description Week-end où se joue la majorité des rencontres de la journée, hors rencontres reportées */
-      weekend: {
+    schemas: {
         /**
-         * Format: date
-         * @description Samedi
+         * @description Catégorie du championnat. Par défaut, senior
+         * @enum {string}
          */
-        start: string
+        DivisionCategory: "senior" | "youth" | "veteran";
         /**
-         * Format: date
-         * @description Dimanche
+         * @description Format de sortie de l'image
+         * @enum {string}
          */
-        end: string
-      }
-    }
-    EncounterSearchRequest: {
-      /** @description Journée de championnat */
-      dayNumber?: number
-      /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
-      season?: string
-      /**
-       * @description Phase du championnat
-       * @enum {number}
-       */
-      phase?: 1 | 2
-      category?: components['schemas']['DivisionCategory']
-    }
-    Encounter: {
-      /**
-       * Format: uuid
-       * @description Identifiant de la rencontre
-       */
-      id?: string
-      /** @description Division de la rencontre */
-      division?: string
-      /** @description Poule de la rencontre */
-      pool?: string
-      /** @description Saison au format 2025/2026 */
-      season?: string
-      /** @description Phase du championnat */
-      phase?: number
-      /** @description Journée de championnat */
-      championshipDayNumber?: number | null
-      /**
-       * Format: date
-       * @description Date de la rencontre
-       */
-      played_at?: string
-      status?: components['schemas']['EncounterStatus']
-      /** @description Score de l'équipe à domicile */
-      homeScore?: number | null
-      /** @description Score de l'équipe à l'extérieur */
-      awayScore?: number | null
-      /** @description Equipe à domicile */
-      homeTeam?: components['schemas']['Team']
-      /** @description Equipe à l'extérieur */
-      awayTeam?: components['schemas']['Team']
-    }
-    EncounterDetails: components['schemas']['Encounter'] & {
-      /** @description Parties de la rencontre dans l'ordre de la feuille de match. Vide tant que la feuille n'est pas publiée */
-      matches: components['schemas']['EncounterMatch'][]
-    }
-    EncounterMatch: {
-      /** @description Position de la partie sur la feuille de match, à partir de 1 */
-      number: number
-      /** @enum {string} */
-      type: 'SINGLE' | 'DOUBLE'
-      /** @description Joueurs de l'équipe à domicile. Vide pour un forfait ou un joueur inconnu */
-      homePlayers: components['schemas']['Player'][]
-      /** @description Joueurs de l'équipe à l'extérieur. Vide pour un forfait ou un joueur inconnu */
-      awayPlayers: components['schemas']['Player'][]
-      /** @description Manches gagnées par l'équipe à domicile */
-      homeScore: number | null
-      /** @description Manches gagnées par l'équipe à l'extérieur */
-      awayScore: number | null
-      /**
-       * @description Vainqueur de la partie, null si elle n'a pas été jouée
-       * @enum {string|null}
-       */
-      winner: 'HOME' | 'AWAY' | null
-      /** @description Détail des manches tel que publié par la FFTT, par exemple 11/9 8/11 11/5 */
-      setDetails: string | null
-    }
-    TeamDetails: {
-      /** Format: uuid */
-      id: string
-      /** @description Nom de l'équipe, par exemple Mellinet TT 3 */
-      name: string
-      clubName: string
-      /** @description Saison au format 2025/2026 */
-      season: string
-      /** @enum {number} */
-      phase: 1 | 2
-      category: components['schemas']['DivisionCategory']
-      /** @description Division de l'équipe sur la phase, null si elle n'y est pas engagée */
-      division: {
-        name: string
-        /** @description Niveau, par exemple Régionale */
-        level: string
-        /**
-         * @description Échelon de l'organisateur de la division
-         * @enum {string|null}
-         */
-        echelon: 'national' | 'zone' | 'regional' | 'departmental' | null
-      } | null
-      /** @description Poule de l'équipe, null si elle n'est pas engagée sur la phase */
-      pool: string | null
-      /** @description Classement de toute la poule de l'équipe */
-      ranking: components['schemas']['TeamRankingEntry'][]
-      /** @description Rencontres de l'équipe, par journée */
-      calendar: components['schemas']['EncounterSummary'][]
-      /** @description Joueurs alignés au moins une fois, du plus présent au moins présent */
-      players: components['schemas']['TeamPlayer'][]
-    }
-    TeamSummary: {
-      /** Format: uuid */
-      id: string
-      name: string
-      clubName: string
-    }
-    TeamRankingEntry: {
-      rank: number | null
-      team: components['schemas']['TeamSummary']
-      points: number | null
-      played: number | null
-      wins: number | null
-      draws: number | null
-      losses: number | null
-      /** @description Points de pénalité */
-      penalties: number | null
-      /** @description Parties gagnées */
-      gamesWon: number | null
-      /** @description Parties perdues */
-      gamesLost: number | null
-    }
-    EncounterSummary: {
-      /** Format: uuid */
-      id: string
-      championshipDayNumber: number | null
-      /**
-       * Format: date-time
-       * @description Date de la rencontre
-       */
-      played_at: string
-      status: components['schemas']['EncounterStatus']
-      homeTeam: components['schemas']['TeamSummary']
-      awayTeam: components['schemas']['TeamSummary']
-      homeScore: number | null
-      awayScore: number | null
-    }
-    TeamPlayer: {
-      /** Format: uuid */
-      id: string
-      fullName: string
-      /** @description Nombre de points du joueur */
-      points: number
-      /** @description Nombre de rencontres de la phase où le joueur a été aligné dans l'équipe */
-      appearances: number
-    }
-    PlayerDetails: {
-      /** Format: uuid */
-      id: string
-      firstName: string
-      lastName: string
-      fullName: string
-      /** @description Nombre de points du joueur */
-      points: number
-      clubName: string
-      /** @description Saison au format 2025/2026 */
-      season: string
-      /** @enum {number} */
-      phase: 1 | 2
-      /** @description Bilan de la phase, hors parties non jouées */
-      record: {
-        /** @description Nombre de rencontres jouées */
-        encounters: number
-        singles: components['schemas']['GameRecord']
-        doubles: components['schemas']['GameRecord']
-      }
-      /** @description Équipes dans lesquelles le joueur a joué, de la plus fréquente à la moins fréquente */
-      teams: {
-        team: components['schemas']['TeamSummary']
-        appearances: number
-      }[]
-      /** @description Rencontres jouées, par journée */
-      encounters: components['schemas']['PlayerEncounter'][]
-    }
-    GameRecord: {
-      won: number
-      lost: number
-    }
-    PlayerEncounter: {
-      encounter: components['schemas']['EncounterSummary']
-      /** @description Championnat de la rencontre, senior, jeunes ou vétérans */
-      category: components['schemas']['DivisionCategory']
-      /** @description Équipe du joueur lors de la rencontre */
-      team: components['schemas']['TeamSummary']
-      /** @description Parties du joueur, vide tant que la feuille de match n'est pas publiée */
-      games: components['schemas']['PlayerGame'][]
-    }
-    PlayerGame: {
-      /** @description Position de la partie sur la feuille de match */
-      number: number
-      /** @enum {string} */
-      type: 'SINGLE' | 'DOUBLE'
-      /** @description Partenaire en double, null en simple ou s'il est inconnu */
-      partner: components['schemas']['Player'] | null
-      /** @description Adversaires. Vide pour un forfait ou un joueur inconnu */
-      opponents: components['schemas']['Player'][]
-      /**
-       * @description Résultat pour le joueur, null si la partie n'a pas été jouée
-       * @enum {string|null}
-       */
-      result: 'WON' | 'LOST' | null
-      /** @description Manches gagnées par le joueur */
-      scoreFor: number | null
-      /** @description Manches gagnées par ses adversaires */
-      scoreAgainst: number | null
-      /** @description Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5 */
-      setDetails: string | null
-    }
-    Team: {
-      /**
-       * Format: uuid
-       * @description Identifiant de l'équipe
-       */
-      id?: string
-      /** @description Nom de l'équipe, par exemple Mellinet TT 3 */
-      name?: string
-      /** @description Nom du club */
-      clubName?: string
-      lineup?: components['schemas']['Player'][]
-    }
-    Player: {
-      /**
-       * Format: uuid
-       * @description Identifiant du joueur
-       */
-      id?: string
-      /** @description Nom du joueur */
-      fullName?: string
-      /** @description Nombre de points du joueur */
-      points?: number
-    }
-    /** @enum {string} */
-    EncounterStatus: 'SCHEDULED' | 'PLAYED' | 'REPORTED'
-  }
-  responses: never
-  parameters: never
-  requestBodies: never
-  headers: never
-  pathItems: never
+        ImageFormat: "instagram-square" | "instagram-portrait" | "instagram-story" | "facebook-square" | "facebook-link";
+        /** @description Paramètres de l'affiche, passés en query string */
+        EncountersPosterRequest: {
+            /** @description Journée de championnat */
+            dayNumber?: number;
+            /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+            season?: string;
+            /**
+             * @description Phase du championnat
+             * @enum {number}
+             */
+            phase?: 1 | 2;
+            category?: components["schemas"]["DivisionCategory"];
+            format?: components["schemas"]["ImageFormat"];
+            /** @description Remplace le titre calculé automatiquement */
+            title?: string;
+            /** @description Remplace le sous-titre calculé automatiquement */
+            subtitle?: string;
+        };
+        ChampionshipCalendar: {
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @enum {number} */
+            phase: 1 | 2;
+            category: components["schemas"]["DivisionCategory"];
+            /** @description Journées de la phase, par numéro croissant */
+            days: components["schemas"]["ChampionshipDay"][];
+        };
+        ChampionshipDay: {
+            /** @description Journée de championnat */
+            dayNumber: number;
+            /** @description Week-end où se joue la majorité des rencontres de la journée, hors rencontres reportées */
+            weekend: {
+                /**
+                 * Format: date
+                 * @description Samedi
+                 */
+                start: string;
+                /**
+                 * Format: date
+                 * @description Dimanche
+                 */
+                end: string;
+            };
+        };
+        TopPerformances: {
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @enum {number} */
+            phase: 1 | 2;
+            category: components["schemas"]["DivisionCategory"];
+            /** @description Journée de championnat */
+            dayNumber: number;
+            /** @description Perfs de la plus grande différence de points à la plus petite */
+            performances: components["schemas"]["TopPerformance"][];
+        };
+        TopPerformance: {
+            /** @description Rang de la perf, à partir de 1 */
+            rank: number;
+            /** @description Joueur du club, avec ses points imprimés sur la feuille de match */
+            player: components["schemas"]["Player"];
+            /** @description Adversaire battu, avec ses points imprimés sur la feuille de match */
+            opponent: components["schemas"]["Player"];
+            team: components["schemas"]["TeamSummary"];
+            opponentTeam: components["schemas"]["TeamSummary"];
+            encounter: components["schemas"]["EncounterSummary"];
+            division: string;
+            pool: string;
+            /** @description Points de l'adversaire moins ceux du joueur, toujours positif */
+            pointsDifference: number;
+            /** @description Points gagnés sur la partie selon le barème FFTT, coefficient 1 */
+            pointsWon: number;
+            /** @description Manches gagnées par le joueur, déduites du détail des manches. null s'il est inconnu */
+            setsFor: number | null;
+            /** @description Manches gagnées par l'adversaire, déduites du détail des manches. null s'il est inconnu */
+            setsAgainst: number | null;
+            /** @description Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5 */
+            setDetails: string | null;
+        };
+        ClubRanking: {
+            clubNumber: string;
+            clubName: string | null;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /**
+             * Format: date-time
+             * @description Dernière synchronisation des parties individuelles. null si elles ne l'ont jamais été
+             */
+            syncedAt: string | null;
+            players: components["schemas"]["ClubRankingEntry"][];
+        };
+        ClubRankingEntry: {
+            /** @description Rang dans le classement, à partir de 1 */
+            rank: number;
+            /** @description Joueur, avec ses points virtuels */
+            player: components["schemas"]["Player"];
+            licenseNumber: string | null;
+            /** @description Points du dernier classement mensuel officiel */
+            monthlyPoints: number;
+            /** @description Points mensuels plus la valeur des parties pas encore validées */
+            virtualPoints: number;
+            /** @description Points gagnés ou perdus depuis le dernier classement mensuel (parties pas encore validées) */
+            pendingPoints: number;
+            /** @description Points gagnés ou perdus depuis le début de la saison, parties validées et en attente */
+            seasonPoints: number;
+            /** @description Parties jouées sur la saison, forfaits exclus */
+            playedGames: number;
+            /** @description Parties pas encore validées par la fédération */
+            pendingGames: number;
+        };
+        EncounterSearchRequest: {
+            /** @description Journée de championnat */
+            dayNumber?: number;
+            /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+            season?: string;
+            /**
+             * @description Phase du championnat
+             * @enum {number}
+             */
+            phase?: 1 | 2;
+            category?: components["schemas"]["DivisionCategory"];
+        };
+        Encounter: {
+            /**
+             * Format: uuid
+             * @description Identifiant de la rencontre
+             */
+            id?: string;
+            /** @description Division de la rencontre */
+            division?: string;
+            /** @description Poule de la rencontre */
+            pool?: string;
+            /** @description Saison au format 2025/2026 */
+            season?: string;
+            /** @description Phase du championnat */
+            phase?: number;
+            /** @description Journée de championnat */
+            championshipDayNumber?: number | null;
+            /**
+             * Format: date
+             * @description Date de la rencontre
+             */
+            played_at?: string;
+            status?: components["schemas"]["EncounterStatus"];
+            /** @description Score de l'équipe à domicile */
+            homeScore?: number | null;
+            /** @description Score de l'équipe à l'extérieur */
+            awayScore?: number | null;
+            /** @description Equipe à domicile */
+            homeTeam?: components["schemas"]["Team"];
+            /** @description Equipe à l'extérieur */
+            awayTeam?: components["schemas"]["Team"];
+        };
+        EncounterDetails: components["schemas"]["Encounter"] & {
+            /** @description Parties de la rencontre dans l'ordre de la feuille de match. Vide tant que la feuille n'est pas publiée */
+            matches: components["schemas"]["EncounterMatch"][];
+        };
+        EncounterMatch: {
+            /** @description Position de la partie sur la feuille de match, à partir de 1 */
+            number: number;
+            /** @enum {string} */
+            type: "SINGLE" | "DOUBLE";
+            /** @description Joueurs de l'équipe à domicile. Vide pour un forfait ou un joueur inconnu */
+            homePlayers: components["schemas"]["Player"][];
+            /** @description Joueurs de l'équipe à l'extérieur. Vide pour un forfait ou un joueur inconnu */
+            awayPlayers: components["schemas"]["Player"][];
+            /** @description Manches gagnées par l'équipe à domicile */
+            homeScore: number | null;
+            /** @description Manches gagnées par l'équipe à l'extérieur */
+            awayScore: number | null;
+            /**
+             * @description Vainqueur de la partie, null si elle n'a pas été jouée
+             * @enum {string|null}
+             */
+            winner: "HOME" | "AWAY" | null;
+            /** @description Détail des manches tel que publié par la FFTT, par exemple 11/9 8/11 11/5 */
+            setDetails: string | null;
+        };
+        TeamDetails: {
+            /** Format: uuid */
+            id: string;
+            /** @description Nom de l'équipe, par exemple Mellinet TT 3 */
+            name: string;
+            clubName: string;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @enum {number} */
+            phase: 1 | 2;
+            category: components["schemas"]["DivisionCategory"];
+            /** @description Division de l'équipe sur la phase, null si elle n'y est pas engagée */
+            division: {
+                name: string;
+                /** @description Niveau, par exemple Régionale */
+                level: string;
+                /**
+                 * @description Échelon de l'organisateur de la division
+                 * @enum {string|null}
+                 */
+                echelon: "national" | "zone" | "regional" | "departmental" | null;
+            } | null;
+            /** @description Poule de l'équipe, null si elle n'est pas engagée sur la phase */
+            pool: string | null;
+            /** @description Classement de toute la poule de l'équipe */
+            ranking: components["schemas"]["TeamRankingEntry"][];
+            /** @description Rencontres de l'équipe, par journée */
+            calendar: components["schemas"]["EncounterSummary"][];
+            /** @description Joueurs alignés au moins une fois, du plus présent au moins présent */
+            players: components["schemas"]["TeamPlayer"][];
+        };
+        TeamSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            clubName: string;
+        };
+        TeamRankingEntry: {
+            rank: number | null;
+            team: components["schemas"]["TeamSummary"];
+            points: number | null;
+            played: number | null;
+            wins: number | null;
+            draws: number | null;
+            losses: number | null;
+            /** @description Points de pénalité */
+            penalties: number | null;
+            /** @description Parties gagnées */
+            gamesWon: number | null;
+            /** @description Parties perdues */
+            gamesLost: number | null;
+        };
+        EncounterSummary: {
+            /** Format: uuid */
+            id: string;
+            championshipDayNumber: number | null;
+            /**
+             * Format: date-time
+             * @description Date de la rencontre
+             */
+            played_at: string;
+            status: components["schemas"]["EncounterStatus"];
+            homeTeam: components["schemas"]["TeamSummary"];
+            awayTeam: components["schemas"]["TeamSummary"];
+            homeScore: number | null;
+            awayScore: number | null;
+        };
+        TeamPlayer: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            /** @description Nombre de points du joueur */
+            points: number;
+            /** @description Nombre de rencontres de la phase où le joueur a été aligné dans l'équipe */
+            appearances: number;
+        };
+        PlayerDetails: {
+            /** Format: uuid */
+            id: string;
+            firstName: string;
+            lastName: string;
+            fullName: string;
+            /** @description Nombre de points du joueur */
+            points: number;
+            clubName: string;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @enum {number} */
+            phase: 1 | 2;
+            /** @description Bilan de la phase, hors parties non jouées */
+            record: {
+                /** @description Nombre de rencontres jouées */
+                encounters: number;
+                /** @description Points gagnés (positif) ou perdus (négatif) sur la phase, somme des parties en simple dont les points des deux joueurs sont connus */
+                pointsDelta: number;
+                singles: components["schemas"]["GameRecord"];
+                doubles: components["schemas"]["GameRecord"];
+            };
+            /** @description Équipes dans lesquelles le joueur a joué, de la plus fréquente à la moins fréquente */
+            teams: {
+                team: components["schemas"]["TeamSummary"];
+                appearances: number;
+            }[];
+            /** @description Rencontres jouées, par journée */
+            encounters: components["schemas"]["PlayerEncounter"][];
+        };
+        GameRecord: {
+            won: number;
+            lost: number;
+        };
+        PlayerEncounter: {
+            encounter: components["schemas"]["EncounterSummary"];
+            /** @description Points du joueur imprimés sur la feuille de match, null s'ils sont inconnus */
+            points: number | null;
+            /** @description Points gagnés ou perdus sur la rencontre */
+            pointsDelta: number;
+            /** @description Championnat de la rencontre, senior, jeunes ou vétérans */
+            category: components["schemas"]["DivisionCategory"];
+            /** @description Équipe du joueur lors de la rencontre */
+            team: components["schemas"]["TeamSummary"];
+            /** @description Parties du joueur, vide tant que la feuille de match n'est pas publiée */
+            games: components["schemas"]["PlayerGame"][];
+        };
+        PlayerGame: {
+            /** @description Position de la partie sur la feuille de match */
+            number: number;
+            /** @enum {string} */
+            type: "SINGLE" | "DOUBLE";
+            /** @description Partenaire en double, null en simple ou s'il est inconnu */
+            partner: components["schemas"]["Player"] | null;
+            /** @description Adversaires. Vide pour un forfait ou un joueur inconnu */
+            opponents: components["schemas"]["Player"][];
+            /**
+             * @description Résultat pour le joueur, null si la partie n'a pas été jouée
+             * @enum {string|null}
+             */
+            result: "WON" | "LOST" | null;
+            /** @description Manches gagnées par le joueur */
+            scoreFor: number | null;
+            /** @description Manches gagnées par ses adversaires */
+            scoreAgainst: number | null;
+            /** @description Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5 */
+            setDetails: string | null;
+            /** @description Points de l'adversaire imprimés sur la feuille de match, null en double ou s'ils sont inconnus */
+            opponentPoints: number | null;
+            /** @description Points gagnés (positif) ou perdus (négatif) sur la partie selon le barème FFTT, coefficient 1 (championnat par équipes adultes). null en double, pour une partie non jouée ou quand les points d'un des joueurs sont inconnus */
+            pointsDelta: number | null;
+        };
+        Team: {
+            /**
+             * Format: uuid
+             * @description Identifiant de l'équipe
+             */
+            id?: string;
+            /** @description Nom de l'équipe, par exemple Mellinet TT 3 */
+            name?: string;
+            /** @description Nom du club */
+            clubName?: string;
+            lineup?: components["schemas"]["Player"][];
+        };
+        Player: {
+            /**
+             * Format: uuid
+             * @description Identifiant du joueur
+             */
+            id?: string;
+            /** @description Nom du joueur */
+            fullName?: string;
+            /** @description Nombre de points du joueur */
+            points?: number;
+        };
+        /** @enum {string} */
+        EncounterStatus: "SCHEDULED" | "PLAYED" | "REPORTED";
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
 }
-export type $defs = Record<string, never>
+export type $defs = Record<string, never>;
 export interface operations {
-  searchEncounters: {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['EncounterSearchRequest']
-      }
-    }
-    responses: {
-      /** @description Résultats trouvés */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['Encounter'][]
-        }
-      }
-    }
-  }
-  getChampionshipCalendar: {
-    parameters: {
-      query?: {
-        /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
-        season?: string
-        /** @description Phase du championnat. Par défaut, la phase en cours */
-        phase?: 1 | 2
-        category?: components['schemas']['DivisionCategory']
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Calendrier de la phase */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ChampionshipCalendar']
-        }
-      }
-    }
-  }
-  getEncounter: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        encounterId: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Rencontre trouvée */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['EncounterDetails']
-        }
-      }
-      /** @description Rencontre inconnue */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  getTeam: {
-    parameters: {
-      query?: {
-        /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
-        season?: string
-        /** @description Phase du championnat. Par défaut, la phase en cours */
-        phase?: 1 | 2
-        category?: components['schemas']['DivisionCategory']
-      }
-      header?: never
-      path: {
-        teamId: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Équipe trouvée */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['TeamDetails']
-        }
-      }
-      /** @description Équipe inconnue */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  getPlayer: {
-    parameters: {
-      query?: {
-        /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
-        season?: string
-        /** @description Phase du championnat. Par défaut, la phase en cours */
-        phase?: 1 | 2
-      }
-      header?: never
-      path: {
-        playerId: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Joueur trouvé */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['PlayerDetails']
-        }
-      }
-      /** @description Joueur inconnu */
-      404: {
-        headers: {
-          [name: string]: unknown
-        }
-        content?: never
-      }
-    }
-  }
-  previewEncountersPoster: {
-    parameters: {
-      query?: {
-        dayNumber?: number
-        season?: string
-        phase?: 1 | 2
-        category?: components['schemas']['DivisionCategory']
-        format?: components['schemas']['ImageFormat']
-        title?: string
-        subtitle?: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Document HTML de l'affiche */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'text/html': string
-        }
-      }
-    }
-  }
+    searchEncounters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EncounterSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Résultats trouvés */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Encounter"][];
+                };
+            };
+        };
+    };
+    getChampionshipCalendar: {
+        parameters: {
+            query?: {
+                /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+                season?: string;
+                /** @description Phase du championnat. Par défaut, la phase en cours */
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendrier de la phase */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChampionshipCalendar"];
+                };
+            };
+        };
+    };
+    getTopPerformances: {
+        parameters: {
+            query: {
+                /** @description Journée de championnat */
+                dayNumber: number;
+                /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+                season?: string;
+                /** @description Phase du championnat. Par défaut, la phase en cours */
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+                /** @description Nombre de perfs renvoyées. Par défaut, 3 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Perfs de la journée, éventuellement aucune */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopPerformances"];
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getEncounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                encounterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rencontre trouvée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EncounterDetails"];
+                };
+            };
+            /** @description Rencontre inconnue */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getTeam: {
+        parameters: {
+            query?: {
+                /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+                season?: string;
+                /** @description Phase du championnat. Par défaut, la phase en cours */
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+            };
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipe trouvée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamDetails"];
+                };
+            };
+            /** @description Équipe inconnue */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClubRanking: {
+        parameters: {
+            query?: {
+                /** @description Ordre du classement : points virtuels (par défaut), progression sur la saison ou progression depuis le dernier classement mensuel */
+                sort?: "virtualPoints" | "seasonPoints" | "pendingPoints";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joueurs du club, du premier au dernier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubRanking"];
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPlayer: {
+        parameters: {
+            query?: {
+                /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+                season?: string;
+                /** @description Phase du championnat. Par défaut, la phase en cours */
+                phase?: 1 | 2;
+            };
+            header?: never;
+            path: {
+                playerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Joueur trouvé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerDetails"];
+                };
+            };
+            /** @description Joueur inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewEncountersPoster: {
+        parameters: {
+            query?: {
+                dayNumber?: number;
+                season?: string;
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    previewTopPerformancesPoster: {
+        parameters: {
+            query: {
+                dayNumber: number;
+                season?: string;
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewMonthlyProgressionPoster: {
+        parameters: {
+            query?: {
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+                /** @description Nombre de joueurs affichés. Par défaut, 5 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
 }

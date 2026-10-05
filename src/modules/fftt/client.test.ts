@@ -383,3 +383,96 @@ test('a rate limit without a delay falls back on the configured cooldown', async
     globalThis.fetch = originalFetch
   }
 })
+
+const withResponse = async <Result>(
+  body: string,
+  run: (client: ReturnType<typeof createFfttClient>) => Promise<Result>
+): Promise<{ result: Result; url: URL }> => {
+  const originalFetch = globalThis.fetch
+  let requestedUrl = ''
+  globalThis.fetch = async (input) => {
+    requestedUrl = String(input)
+    return new Response(body)
+  }
+
+  try {
+    const result = await run(
+      createFfttClient({
+        applicationCode: 'A001',
+        password: 'password',
+        serie: 'ABCDEFGHIJKLMNO',
+      })
+    )
+    return { result, url: new URL(requestedUrl) }
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+}
+
+test('listLicensesByClub maps the monthly and initial points', async () => {
+  const { result } = await withResponse(
+    `<liste><licence><idlicence>38057</idlicence><licence>4419882</licence><nom>BUCHY</nom>
+      <prenom>Remi</prenom><numclub>12440004</numclub><nomclub>MELLINET</nomclub><type>T</type>
+      <point>806</point><pointm>806</pointm><apointm>826.84</apointm><initm>906.</initm></licence></liste>`,
+    (client) => client.listLicensesByClub('12440004')
+  )
+
+  assert.equal(result[0]?.licenseNumber, '4419882')
+  assert.equal(result[0]?.monthlyPoints, 806)
+  assert.equal(result[0]?.previousMonthlyPoints, 826.84)
+  assert.equal(result[0]?.initialPoints, 906)
+})
+
+test('listValidatedGames maps the games validated by the federation', async () => {
+  const { result, url } = await withResponse(
+    `<liste><partie><licence>4419882</licence><advlic>448406</advlic><vd>D</vd>
+      <numjourn>19</numjourn><codechamp>+</codechamp><date>21/05/2026</date><advsexe>M</advsexe>
+      <advnompre>MARTINEAU Lilian</advnompre><pointres>-0.375</pointres><coefchamp>0.75</coefchamp>
+      <advclaof>12</advclaof><idpartie>13432005</idpartie></partie></liste>`,
+    (client) => client.listValidatedGames('4419882')
+  )
+
+  assert.equal(url.pathname.endsWith('/xml_partie_mysql.php'), true)
+  assert.equal(url.searchParams.get('licence'), '4419882')
+  assert.deepEqual(result, [
+    {
+      licenseNumber: '4419882',
+      result: 'D',
+      opponentLicenseNumber: '448406',
+      dayNumber: 19,
+      championshipCode: '+',
+      date: '21/05/2026',
+      opponentName: 'MARTINEAU Lilian',
+      resultPoints: -0.375,
+      eventCoefficient: 0.75,
+      opponentOfficialRanking: '12',
+      gameId: '13432005',
+    },
+  ])
+})
+
+test('listGames maps the SPID games, validated or not', async () => {
+  const { result, url } = await withResponse(
+    `<liste><partie><date>27/09/2026</date><nom>MOREAU Xavier</nom><licence>447476</licence>
+      <classement>1156</classement><epreuve>FED_Championnat de France par Equipes Masculin</epreuve>
+      <victoire>V</victoire><forfait>0</forfait><idpartie>13748249</idpartie><coefchamp>1</coefchamp>
+      </partie></liste>`,
+    (client) => client.listGames('4419882')
+  )
+
+  assert.equal(url.pathname.endsWith('/xml_partie.php'), true)
+  assert.equal(url.searchParams.get('numlic'), '4419882')
+  assert.deepEqual(result, [
+    {
+      opponentName: 'MOREAU Xavier',
+      victory: 'V',
+      isForfeit: false,
+      date: '27/09/2026',
+      opponentLicenseNumber: '447476',
+      opponentRanking: '1156',
+      eventLabel: 'FED_Championnat de France par Equipes Masculin',
+      eventCoefficient: 1,
+      gameId: '13748249',
+    },
+  ])
+})

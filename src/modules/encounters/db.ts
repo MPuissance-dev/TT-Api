@@ -57,32 +57,42 @@ const compareEncounterRows = (
   a.played_at.getTime() - b.played_at.getTime() ||
   a.homeTeam.name.localeCompare(b.homeTeam.name, 'fr', { numeric: true })
 
+/** Encounters of the season, category, phase and day the criteria ask for. */
+const encounterFilters = (
+  database: Database,
+  criteria: EncounterSearchCriteria
+) => {
+  const season = criteria.season ?? seasonNameFromDate()
+  const poolFilters = [
+    eq(seasons.name, season),
+    eq(divisions.category, criteria.category ?? 'senior'),
+  ]
+  if (criteria.phase !== undefined) {
+    poolFilters.push(eq(divisions.phase, criteria.phase))
+  }
+
+  const poolsOfSeason = database
+    .select({ id: pools.id })
+    .from(pools)
+    .innerJoin(divisions, eq(pools.divisionId, divisions.id))
+    .innerJoin(seasons, eq(divisions.seasonId, seasons.id))
+    .where(and(...poolFilters))
+
+  const filters = [inArray(encounters.pool_id, poolsOfSeason)]
+  if (criteria.dayNumber !== undefined) {
+    filters.push(eq(encounters.championship_day_number, criteria.dayNumber))
+  }
+
+  return and(...filters)
+}
+
 export const buildSearchEncounters =
   (database: Database) =>
   async (criteria: EncounterSearchCriteria = {}) => {
-    const season = criteria.season ?? seasonNameFromDate()
-    const poolFilters = [
-      eq(seasons.name, season),
-      eq(divisions.category, criteria.category ?? 'senior'),
-    ]
-    if (criteria.phase !== undefined) {
-      poolFilters.push(eq(divisions.phase, criteria.phase))
-    }
-
-    const poolsOfSeason = database
-      .select({ id: pools.id })
-      .from(pools)
-      .innerJoin(divisions, eq(pools.divisionId, divisions.id))
-      .innerJoin(seasons, eq(divisions.seasonId, seasons.id))
-      .where(and(...poolFilters))
-
-    const filters = [inArray(encounters.pool_id, poolsOfSeason)]
-    if (criteria.dayNumber !== undefined) {
-      filters.push(eq(encounters.championship_day_number, criteria.dayNumber))
-    }
+    const filters = encounterFilters(database, criteria)
 
     const rows = await database.query.encounters.findMany({
-      where: and(...filters),
+      where: filters,
       with: encounterRelations,
     })
 
@@ -122,6 +132,35 @@ export const findEncounter = buildFindEncounter(db)
 export type EncounterDetailsRow = NonNullable<
   Awaited<ReturnType<typeof findEncounter>>
 >
+
+/**
+ * Encounters with their games and the points printed on their result sheets:
+ * everything needed to compute the points of each single.
+ */
+export const buildSearchEncounterGames =
+  (database: Database) =>
+  async (criteria: EncounterSearchCriteria = {}) =>
+    database.query.encounters.findMany({
+      where: encounterFilters(database, criteria),
+      with: {
+        pool: { with: { division: { with: { season: true } } } },
+        homeTeam: { with: { club: true } },
+        awayTeam: { with: { club: true } },
+        lineup: true,
+        matches: {
+          orderBy: (matches, { asc }) => [asc(matches.number)],
+          with: { homePlayer: true, awayPlayer: true },
+        },
+      },
+    })
+
+export type SearchEncounterGames = ReturnType<typeof buildSearchEncounterGames>
+
+export const searchEncounterGames = buildSearchEncounterGames(db)
+
+export type EncounterGamesRow = Awaited<
+  ReturnType<typeof searchEncounterGames>
+>[number]
 
 export interface CalendarCriteria {
   season: string

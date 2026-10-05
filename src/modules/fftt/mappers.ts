@@ -133,8 +133,15 @@ export const mapFfttPlayer = (
     firstName: player.firstName,
     lastName: player.lastName,
     points: getPlayerPoints(player),
+    licenseNumber: player.licenseNumber,
     clubId,
     ...(ffttId === undefined ? {} : { ffttId }),
+    ...(player.monthlyPoints === undefined
+      ? {}
+      : { monthlyPoints: player.monthlyPoints }),
+    ...('initialPoints' in player && player.initialPoints !== undefined
+      ? { initialPoints: player.initialPoints }
+      : {}),
   }
 }
 
@@ -354,6 +361,17 @@ export const mapFfttGame = (
 }
 
 /** Slot of a player on the result sheet: A to D at home, W to Z away. */
+/**
+ * Points out of the ranking printed on a result sheet, such as "M 1821pts" or
+ * "N°921- M 2071pts" for a player with a national rank.
+ */
+export const rankingPoints = (
+  ranking: string | undefined
+): number | undefined => {
+  const match = ranking === undefined ? null : /(\d+)\s*pts?\b/i.exec(ranking)
+  return match?.[1] === undefined ? undefined : Number(match[1])
+}
+
 export const lineupPosition = (
   side: 'home' | 'away',
   index: number

@@ -223,7 +223,13 @@ export const buildScenario = (): FfttScenario => ({
       homeScore: 14,
       awayScore: 6,
       players: [
-        { homePlayerLabel: 'MARTIN Alice', awayPlayerLabel: 'DURAND Bob' },
+        {
+          homePlayerLabel: 'MARTIN Alice',
+          homePlayerRanking: 'F 1250pts',
+          awayPlayerLabel: 'DURAND Bob',
+          awayPlayerRanking: 'N°812- M 2071pts',
+        },
+        // Rankings are not always printed.
         { homePlayerLabel: 'BERNARD Chloé', awayPlayerLabel: 'INCONNU Xavier' },
       ],
       games: [

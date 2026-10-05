@@ -2,18 +2,20 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/**
- * Directory holding the brand fonts. Files must be named `<family>-<weight>.woff2`
- * (for example `Barlow-700.woff2`) so the weight can be derived from the name.
- */
-export const fontsDirectory = join(
+/** Directory holding the brand assets (fonts, logo). */
+export const graphicDirectory = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
   '..',
   '..',
-  'graphic',
-  'fonts'
+  'graphic'
 )
+
+/**
+ * Directory holding the brand fonts. Files must be named `<family>-<weight>.woff2`
+ * (for example `Barlow-700.woff2`) so the weight can be derived from the name.
+ */
+export const fontsDirectory = join(graphicDirectory, 'fonts')
 
 /**
  * Fallback stack used when no brand font is installed. Kept generic on purpose:

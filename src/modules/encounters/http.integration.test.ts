@@ -221,3 +221,97 @@ test('GET /api/encounters/:encounterId has no games until the result sheet is kn
   })
   assert.equal(invalid.statusCode, 404)
 })
+
+test('GET /api/encounters/top-performances ranks the perfs of the followed club over a day', async (t) => {
+  const testDatabase = createTestDatabase()
+  await testDatabase.truncate()
+  await seedDatabase(testDatabase.database)
+
+  const app = await createServer({ logger: false, config: testConfig })
+
+  t.after(async () => {
+    await app.close()
+    await testDatabase.close()
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/encounters/top-performances?dayNumber=1&season=2025/2026&phase=2',
+  })
+
+  assert.equal(response.statusCode, 200)
+  const parisTeam = {
+    id: '00000000-0000-0000-0000-000000000021',
+    name: 'TT Paris 1',
+    clubName: 'TT Paris',
+  }
+  const lyonTeam = {
+    id: '00000000-0000-0000-0000-000000000023',
+    name: 'TT Lyon 1',
+    clubName: 'TT Lyon',
+  }
+  assert.deepEqual(response.json(), {
+    season: '2025/2026',
+    phase: 2,
+    category: 'senior',
+    dayNumber: 1,
+    performances: [
+      {
+        rank: 1,
+        player: {
+          id: '00000000-0000-0000-0000-000000000031',
+          fullName: 'Alice Dupont',
+          points: 500,
+        },
+        opponent: {
+          id: '00000000-0000-0000-0000-000000000033',
+          fullName: 'Clara Durand',
+          points: 600,
+        },
+        team: parisTeam,
+        opponentTeam: lyonTeam,
+        encounter: {
+          id: '00000000-0000-0000-0000-000000000061',
+          championshipDayNumber: 1,
+          played_at: '2026-01-10T00:00:00.000Z',
+          status: 'PLAYED',
+          homeTeam: parisTeam,
+          awayTeam: lyonTeam,
+          homeScore: 3,
+          awayScore: 1,
+        },
+        division: 'Nationale',
+        pool: 'Poule A',
+        pointsDifference: 100,
+        pointsWon: 10,
+        setsFor: 3,
+        setsAgainst: 1,
+        setDetails: '11/9 8/11 11/5 11/7',
+      },
+    ],
+  })
+
+  // The perf belongs to TT Paris: TT Lyon has none.
+  const lyon = await createServer({
+    logger: false,
+    config: { ...testConfig, FFTT_CLUB_NUMBER: 'L001' },
+  })
+  t.after(async () => lyon.close())
+  const lyonResponse = await lyon.inject({
+    method: 'GET',
+    url: '/api/encounters/top-performances?dayNumber=1&season=2025/2026&phase=2',
+  })
+  assert.deepEqual(lyonResponse.json().performances, [])
+})
+
+test('GET /api/encounters/top-performances requires a day number', async (t) => {
+  const app = await createServer({ logger: false, config: testConfig })
+  t.after(async () => app.close())
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/encounters/top-performances',
+  })
+
+  assert.equal(response.statusCode, 400)
+})
