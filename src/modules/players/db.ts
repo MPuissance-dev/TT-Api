@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, lt, or, sql } from 'drizzle-orm'
 import { db, type Database } from '../../db/index.js'
 import {
   clubs,
@@ -12,6 +12,7 @@ import {
   seasons,
 } from '../../db/schemas/index.js'
 import type { ChampionshipPhase } from '../seasons/season.js'
+import { seasonStartYear } from '../seasons/season.js'
 
 /** Every category is covered: a player can play senior, youth and veteran championships alike. */
 export interface PlayerDetailsCriteria {
@@ -96,7 +97,29 @@ export const buildFindPlayerDetails =
       },
     })
 
-    return { player, encounters: playedEncounters }
+    const seasonStartYearNumber = seasonStartYear(criteria.season)
+    const playerGames = await database
+      .select({
+        played_on: player_games.played_on,
+        opponent_name: player_games.opponent_name,
+        opponent_points: player_games.opponent_points,
+        won: player_games.won,
+        forfeit: player_games.forfeit,
+        event_label: player_games.event_label,
+        validated: player_games.validated,
+        points_result: player_games.points_result,
+      })
+      .from(player_games)
+      .where(
+        and(
+          eq(player_games.player_id, playerId),
+          gte(player_games.played_on, `${seasonStartYearNumber}-07-01`),
+          lt(player_games.played_on, `${seasonStartYearNumber + 1}-07-01`)
+        )
+      )
+      .orderBy(asc(player_games.played_on), asc(player_games.opponent_name))
+
+    return { player, encounters: playedEncounters, playerGames }
   }
 
 export type FindPlayerDetails = ReturnType<typeof buildFindPlayerDetails>

@@ -44,15 +44,21 @@ const fallbackLevels: Partial<Record<DivisionEchelon, string>> = {
   departmental: 'Départementale',
 }
 
-export const divisionCategories = ['senior', 'youth', 'veteran'] as const
+export const divisionCategories = [
+  'senior',
+  'youth',
+  'veteran',
+  'leisure',
+] as const
 
 export type DivisionCategory = (typeof divisionCategories)[number]
 
 /**
- * The FFTT never states the category of a championship: it can only be read
- * from the wording of the event and of the division it belongs to.
+ * The FFTT category can only be read from the wording of the event and of the
+ * division it belongs to.
  */
 const categoryPatterns: [RegExp, DivisionCategory][] = [
+  [/\bloisirs?\b/, 'leisure'],
   [/\bveterans?\b|\bplus de \d+\b|\bv[1-9]\b/, 'veteran'],
   [
     /\bjeunes?\b|\bjuniors?\b|\bcadets?\b|\bminimes?\b|\bbenjamins?\b|\bpoussins?\b|\bscolaires?\b|\bmoins de \d+\b|\bu\d{2}\b|\b\d{2} ans\b/,

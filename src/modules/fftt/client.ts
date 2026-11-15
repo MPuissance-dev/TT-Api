@@ -316,7 +316,7 @@ const numberValue = (node: XmlNode, field: string): number | undefined => {
   const value = text(node, field)
   if (value === undefined) {
     return undefined
-  } else if (value === "-") {
+  } else if (value === '-') {
     return 0
   }
 
@@ -329,6 +329,9 @@ const numberValue = (node: XmlNode, field: string): number | undefined => {
 
   return parsed
 }
+
+const resultPointsValue = (node: XmlNode): number | undefined =>
+  text(node, 'pointres') === '-' ? undefined : numberValue(node, 'pointres')
 
 const mapClub = (node: XmlNode): FfttClub => ({
   externalId: requiredText(node, 'idclub'),
@@ -586,7 +589,7 @@ const mapPlayerMatch = (node: XmlNode): FfttPlayerMatch => ({
   ...optional('championshipCode', text(node, 'codechamp')),
   ...optional('date', text(node, 'date')),
   ...optional('opponentName', text(node, 'advnompre')),
-  ...optional('resultPoints', numberValue(node, 'pointres')),
+  ...optional('resultPoints', resultPointsValue(node)),
   ...optional('eventCoefficient', numberValue(node, 'coefchamp')),
   ...optional('opponentOfficialRanking', text(node, 'advclaof')),
   ...optional('gameId', text(node, 'idpartie')),

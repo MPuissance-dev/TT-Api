@@ -4,6 +4,7 @@ const categoryLabels = {
   senior: 'Seniors',
   youth: 'Jeunes',
   veteran: 'Vétérans',
+  leisure: 'Loisirs',
 }
 const statusLabels = {
   PLAYED: 'Jouée',
@@ -207,6 +208,7 @@ const renderCalendar = async (params) => {
         <h2 style="margin-top:0">Journée ${day.dayNumber}
           <span class="muted"> · ${escape(formatWeekend(day.weekend))}</span>
           <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'top-performances' })}">Top perfs</a>
+          <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'day-insights' })}">Faits insolites</a>
           <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber })}">Affiche</a></h2>
         ${renderEncounters(byDay.get(day.dayNumber) ?? [])}
       </section>`
@@ -531,6 +533,38 @@ const renderPlayer = async (id, params) => {
               }
             )
             .join('')
+    }
+
+    <h2>Critérium et autres compétitions</h2>
+    <p class="muted">Parties hors championnat par équipes · Saison ${escape(player.season)}</p>
+    ${
+      player.otherGames.length === 0
+        ? '<p class="card muted">Aucune partie d’autre compétition synchronisée pour cette saison.</p>'
+        : `<table>
+            <thead><tr><th>Date</th><th>Épreuve</th><th>Adversaire</th><th>Résultat</th><th class="num">Points</th></tr></thead>
+            <tbody>${player.otherGames
+              .map(
+                (game) => `
+                  <tr>
+                    <td>${escape(formatDate(game.playedOn, false))}</td>
+                    <td>${escape(game.event)}</td>
+                    <td>${escape(game.opponentName)}${
+                      game.opponentPoints === null
+                        ? ''
+                        : ` <span class="muted">(${escape(game.opponentPoints)} pts)</span>`
+                    }</td>
+                    <td class="${game.forfeit ? 'muted' : game.result === 'WON' ? 'won' : 'lost'}">${
+                      game.forfeit
+                        ? 'Forfait'
+                        : game.result === 'WON'
+                          ? 'Victoire'
+                          : 'Défaite'
+                    }</td>
+                    <td class="num">${pointsDelta(game.pointsDelta)}</td>
+                  </tr>`
+              )
+              .join('')}</tbody>
+          </table>`
     }`
 }
 
@@ -555,11 +589,22 @@ const posterKinds = {
     path: '/api/graphics/top-performances-poster/preview',
     file: 'top-perfs',
   },
+  'day-insights': {
+    label: 'Faits insolites',
+    path: '/api/graphics/day-insights-poster/preview',
+    file: 'faits-insolites',
+  },
   'monthly-progression': {
     label: 'Top progressions du mois',
     path: '/api/graphics/monthly-progression-poster/preview',
     file: 'top-progressions',
     /* Built from the club ranking, not from a championship day. */
+    club: true,
+  },
+  'season-progression': {
+    label: 'Top progressions de la saison',
+    path: '/api/graphics/season-progression-poster/preview',
+    file: 'top-progressions-saison',
     club: true,
   },
 }
@@ -631,6 +676,20 @@ const renderPoster = async (params) => {
         <button type="button" data-download disabled>Télécharger le PNG</button>
       </div>
     </form>
+    ${
+      kind === 'encounters'
+        ? `<section class="card caption-card">
+            <h2>Texte pour accompagner la publication</h2>
+            <p class="muted">Proposition basée sur les résultats du club, modifiable avant de la copier.</p>
+            <label for="poster-caption">Légende</label>
+            <textarea id="poster-caption" data-caption rows="9" placeholder="Génération du texte…"></textarea>
+            <div class="caption-actions">
+              <button type="button" data-copy-caption disabled>Copier le texte</button>
+              <span class="muted" data-caption-status role="status"></span>
+            </div>
+          </section>`
+        : ''
+    }
     <p class="error" data-poster-error hidden></p>
     <div class="poster-frame"><iframe title="Aperçu de l'affiche" src="${escape(previewUrl)}"></iframe></div>`
 
@@ -639,6 +698,9 @@ const renderPoster = async (params) => {
   const iframe = frame.querySelector('iframe')
   const download = app.querySelector('[data-download]')
   const errorBox = app.querySelector('[data-poster-error]')
+  const caption = app.querySelector('[data-caption]')
+  const captionStatus = app.querySelector('[data-caption-status]')
+  const copyCaption = app.querySelector('[data-copy-caption]')
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -719,6 +781,28 @@ const renderPoster = async (params) => {
       download.disabled = false
     }
   })
+
+  // Awaited last: the iframe load listener must be attached before any await.
+  if (caption !== null) {
+    try {
+      const generated = await api(
+        `/api/graphics/encounters-caption?${query(context)}`
+      )
+      caption.value = generated.text
+      copyCaption.disabled = false
+    } catch (error) {
+      captionStatus.textContent = `Le texte n'a pas pu être généré : ${error.message}`
+    }
+
+    copyCaption.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(caption.value)
+        captionStatus.textContent = 'Texte copié !'
+      } catch (error) {
+        captionStatus.textContent = `Copie impossible : ${error.message}`
+      }
+    })
+  }
 }
 
 const rankingSorts = [
@@ -750,7 +834,10 @@ const renderRanking = async (params) => {
       · ${escape(syncedAt)}</p>
     <p class="muted">Les points virtuels ajoutent aux points mensuels la valeur des parties
       pas encore validées par la fédération, toutes compétitions confondues.</p>
-    <p><a href="#/poster?${query({ kind: 'monthly-progression' })}">Affiche du top 5 des progressions du mois</a></p>
+    <p>
+      <a href="#/poster?${query({ kind: 'monthly-progression' })}">Affiche du top 5 des progressions du mois</a>
+      · <a href="#/poster?${query({ kind: 'season-progression' })}">Affiche du top 5 des progressions de la saison</a>
+    </p>
     <form class="ranking-sort">
       ${rankingSorts
         .map(

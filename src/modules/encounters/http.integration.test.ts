@@ -315,3 +315,28 @@ test('GET /api/encounters/top-performances requires a day number', async (t) => 
 
   assert.equal(response.statusCode, 400)
 })
+
+test('GET /api/graphics/day-insights-poster/preview renders championship-day facts', async (t) => {
+  const testDatabase = createTestDatabase()
+  await testDatabase.truncate()
+  await seedDatabase(testDatabase.database)
+
+  const app = await createServer({ logger: false, config: testConfig })
+
+  t.after(async () => {
+    await app.close()
+    await testDatabase.close()
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/graphics/day-insights-poster/preview?dayNumber=1&season=2025/2026&phase=2&format=instagram-square',
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.headers['content-type'] as string, /text\/html/)
+  assert.ok(response.body.includes('Les insolites de la journée'))
+  assert.ok(response.body.includes('Journée 1 · Saison 2025/2026 · Phase 2'))
+  assert.ok(response.body.includes('Top victoires en simple'))
+  assert.ok(!response.body.includes('Le simple le plus serré'))
+})

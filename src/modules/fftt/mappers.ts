@@ -61,7 +61,7 @@ export interface FfttDivisionInput {
   label: string
   seasonId: string
   phase: ChampionshipPhase
-  /** Wording of the FFTT event, the only place a youth or veteran championship names itself. */
+  /** Wording of the FFTT event, which names its championship category. */
   eventLabel?: string | undefined
 }
 

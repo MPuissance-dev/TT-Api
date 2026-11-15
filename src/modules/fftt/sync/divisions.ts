@@ -9,7 +9,7 @@ import { synchronizePool, poolExternalIdOf } from './pools.js'
 export interface DivisionSource {
   externalId: string
   label: string
-  /** Wording of the FFTT event, needed to tell senior, youth and veteran championships apart. */
+  /** Wording of the FFTT event, needed to distinguish championship categories. */
   eventLabel?: string | undefined
   /** Pools the club is known to play in, according to its own team listing. */
   poolExternalIds: Set<string>

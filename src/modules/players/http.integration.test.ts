@@ -150,7 +150,61 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
         ],
       },
     ],
+    otherGames: [],
   })
+})
+
+test('GET /api/players/:playerId includes criterium games from the season but not team championships', async (t) => {
+  const get = await setUp(t)
+
+  await get.database.insert(player_games).values([
+    {
+      player_id: alice.id,
+      played_on: '2026-01-18',
+      opponent_name: 'CRITERIUM Opponent',
+      opponent_points: 700,
+      won: true,
+      event_label: 'FED_Critérium Fédéral',
+      validated: true,
+      points_result: 6,
+    },
+    {
+      player_id: alice.id,
+      played_on: '2026-01-18',
+      opponent_name: 'TEAM Opponent',
+      opponent_points: 650,
+      won: false,
+      event_label: 'FED_Championnat de France par Equipes Masculin',
+      validated: true,
+      points_result: -4,
+    },
+    {
+      player_id: alice.id,
+      played_on: '2025-05-10',
+      opponent_name: 'LAST SEASON Opponent',
+      opponent_points: 600,
+      won: true,
+      event_label: 'FED_Critérium Fédéral',
+      validated: true,
+      points_result: 5,
+    },
+  ])
+
+  const { body } = await get(
+    `/api/players/${alice.id}?season=2025/2026&phase=2`
+  )
+
+  assert.deepEqual(body.otherGames, [
+    {
+      playedOn: '2026-01-18',
+      event: 'FED_Critérium Fédéral',
+      opponentName: 'CRITERIUM Opponent',
+      opponentPoints: 700,
+      result: 'WON',
+      forfeit: false,
+      pointsDelta: 6,
+    },
+  ])
 })
 
 test('GET /api/players/:playerId reads the games from the side of the player', async (t) => {
@@ -370,4 +424,58 @@ test('GET /api/graphics/monthly-progression-poster/preview shows the players who
     url: '/api/graphics/monthly-progression-poster/preview?limit=20',
   })
   assert.equal(invalid.statusCode, 400)
+})
+
+test('GET /api/graphics/season-progression-poster/preview ranks season gains', async (t) => {
+  const get = await setUp(t)
+  const startYear = seasonStartYear(seasonNameFromDate())
+  const syncedAt = new Date()
+
+  for (const [player, monthlyPoints] of [
+    [alice, 500],
+    [bob, 520],
+    [clara, 610],
+  ] as const) {
+    await get.database
+      .update(players)
+      .set({ monthlyPoints, gamesSyncedAt: syncedAt })
+      .where(eq(players.id, player.id))
+  }
+  await get.database.insert(player_games).values([
+    {
+      player_id: alice.id,
+      played_on: `${startYear}-09-27`,
+      opponent_name: 'ADVERSAIRE Test',
+      opponent_points: 800,
+      won: true,
+      validated: false,
+    },
+    {
+      player_id: bob.id,
+      played_on: `${startYear}-09-27`,
+      opponent_name: 'ADVERSAIRE Test',
+      opponent_points: 400,
+      won: false,
+      validated: true,
+      points_result: 30,
+    },
+  ])
+
+  const response = await get.app.inject({
+    method: 'GET',
+    url: '/api/graphics/season-progression-poster/preview?format=instagram-square',
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.headers['content-type'] as string, /text\/html/)
+  assert.ok(response.body.includes('Top progressions de la saison'))
+  assert.ok(response.body.includes('Depuis le début de la saison'))
+  assert.ok(response.body.includes(bob.fullName))
+  assert.ok(response.body.includes(alice.fullName))
+  assert.ok(!response.body.includes(clara.fullName))
+  assert.ok(
+    response.body.indexOf(bob.fullName) < response.body.indexOf(alice.fullName)
+  )
+  assert.ok(response.body.includes('490'))
+  assert.ok(response.body.includes('+30'))
 })

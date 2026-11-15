@@ -1,0 +1,1 @@
+ALTER TYPE "public"."division_category" ADD VALUE 'leisure';

@@ -4,9 +4,10 @@ import { imageFormats } from '../formats.js'
 import { fallbackFontStack } from '../fonts.js'
 import {
   toPosterMonthlyProgression,
+  toPosterSeasonProgression,
   type PosterProgression,
 } from '../view-model.js'
-import { renderMonthlyProgressionPoster } from './monthly-progression-poster.js'
+import { renderProgressionPoster } from './monthly-progression-poster.js'
 
 const noFonts = { css: '', fontFamily: fallbackFontStack }
 
@@ -15,16 +16,15 @@ const progression = (
 ): PosterProgression => ({
   rank: 1,
   playerName: 'Pacome ROUGÉ',
-  monthlyPoints: 678,
-  virtualPoints: 731.5,
+  referencePoints: 678,
+  currentPoints: 731.5,
   progression: 53.5,
-  pendingGames: 6,
   ...overrides,
 })
 
 const render = (progressions: PosterProgression[]) =>
-  renderMonthlyProgressionPoster({
-    monthlyProgression: { season: '2026/2027', progressions },
+  renderProgressionPoster({
+    progressionRanking: { season: '2026/2027', progressions },
     format: imageFormats['instagram-portrait'],
     fonts: noFonts,
     logo: null,
@@ -37,7 +37,7 @@ test('a progression shows the monthly and virtual points and the gain', () => {
   assert.ok(html.includes('678'))
   assert.ok(html.includes('731,5 pts'))
   assert.ok(html.includes('+53,5'))
-  assert.ok(html.includes('6 parties'))
+  assert.ok(!html.includes('partie'))
 })
 
 test('the title and subtitle default to the monthly progression', () => {
@@ -109,5 +109,56 @@ test('the poster keeps the players who won points, best first', () => {
       5
     ).progressions.length,
     0
+  )
+})
+
+test('the season poster displays positive gains since the start of the season', () => {
+  const entry = (
+    name: string,
+    seasonPoints: number,
+    virtualPoints: number,
+    rank: number
+  ) => ({
+    rank,
+    player: { fullName: name },
+    licenseNumber: null,
+    monthlyPoints: 1000,
+    virtualPoints,
+    pendingPoints: 0,
+    seasonPoints,
+    playedGames: 1,
+    pendingGames: 0,
+  })
+
+  const poster = toPosterSeasonProgression(
+    {
+      clubNumber: '1',
+      clubName: 'Club',
+      season: '2026/2027',
+      syncedAt: null,
+      players: [
+        entry('A', 35, 1035, 1),
+        entry('B', 20, 1020, 2),
+        entry('C', 0, 1000, 3),
+        entry('D', -5, 995, 4),
+      ],
+    },
+    2
+  )
+
+  assert.deepEqual(
+    poster.progressions.map(
+      ({ rank, playerName, referencePoints, currentPoints, progression }) => [
+        rank,
+        playerName,
+        referencePoints,
+        currentPoints,
+        progression,
+      ]
+    ),
+    [
+      [1, 'A', 1000, 1035, 35],
+      [2, 'B', 1000, 1020, 20],
+    ]
   )
 })

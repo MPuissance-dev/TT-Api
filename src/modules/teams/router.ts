@@ -18,7 +18,7 @@ export const createTeamsRouter = (
               phase: { type: 'number', enum: [1, 2] },
               category: {
                 type: 'string',
-                enum: ['senior', 'youth', 'veteran'],
+                enum: ['senior', 'youth', 'veteran', 'leisure'],
               },
             },
           },

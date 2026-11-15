@@ -358,6 +358,38 @@ form.poster-options select {
   flex-wrap: wrap;
 }
 
+.caption-card {
+  margin-top: 1rem;
+}
+
+.caption-card h2 {
+  margin-top: 0;
+}
+
+.caption-card label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.caption-card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.caption-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: default;

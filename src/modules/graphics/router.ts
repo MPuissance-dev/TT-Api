@@ -1,7 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify'
 import {
+  createEncountersCaptionHandler,
   createEncountersPosterPreviewHandler,
+  createDayInsightsPosterPreviewHandler,
   createMonthlyProgressionPosterPreviewHandler,
+  createSeasonProgressionPosterPreviewHandler,
   createTopPerformancesPosterPreviewHandler,
 } from './handler.js'
 import { imageFormatNames } from './formats.js'
@@ -11,7 +14,7 @@ const posterProperties = {
   dayNumber: { type: 'number' },
   season: { type: 'string', pattern: String.raw`^\d{4}/\d{4}$` },
   phase: { type: 'number', enum: [1, 2] },
-  category: { type: 'string', enum: ['senior', 'youth', 'veteran'] },
+  category: { type: 'string', enum: ['senior', 'youth', 'veteran', 'leisure'] },
   format: { type: 'string', enum: imageFormatNames },
   title: { type: 'string', maxLength: 80 },
   subtitle: { type: 'string', maxLength: 120 },
@@ -21,6 +24,25 @@ export const createGraphicsRouter = (
   appServices: AppServices = services
 ): FastifyPluginAsync => {
   return async (fastify) => {
+    fastify.get(
+      '/encounters-caption',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              dayNumber: posterProperties.dayNumber,
+              season: posterProperties.season,
+              phase: posterProperties.phase,
+              category: posterProperties.category,
+            },
+          },
+        },
+      },
+      createEncountersCaptionHandler(appServices)
+    )
+
     fastify.get(
       '/encounters-poster/preview',
       {
@@ -51,6 +73,24 @@ export const createGraphicsRouter = (
     )
 
     fastify.get(
+      '/day-insights-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['dayNumber'],
+            properties: {
+              ...posterProperties,
+              dayNumber: { ...posterProperties.dayNumber, minimum: 1 },
+            },
+          },
+        },
+      },
+      createDayInsightsPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
       '/monthly-progression-poster/preview',
       {
         schema: {
@@ -67,6 +107,25 @@ export const createGraphicsRouter = (
         },
       },
       createMonthlyProgressionPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
+      '/season-progression-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              format: posterProperties.format,
+              title: posterProperties.title,
+              subtitle: posterProperties.subtitle,
+              limit: { type: 'number', minimum: 1, maximum: 10 },
+            },
+          },
+        },
+      },
+      createSeasonProgressionPosterPreviewHandler(appServices)
     )
   }
 }

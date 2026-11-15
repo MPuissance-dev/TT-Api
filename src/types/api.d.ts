@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graphics/encounters-caption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Génère une légende de publication à partir des résultats du club sur une journée */
+        get: operations["generateEncountersCaption"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/graphics/top-performances-poster/preview": {
         parameters: {
             query?: never;
@@ -155,6 +172,26 @@ export interface paths {
         };
         /** Renvoie le document HTML autonome de l'affiche des top perfs d'une journée */
         get: operations["previewTopPerformancesPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graphics/day-insights-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renvoie l'affiche des faits insolites d'une journée de championnat
+         * @description Résume le top 10 des pourcentages de victoire en simples depuis le début de saison (au moins trois simples disputés) et le top 10 des joueurs du club suivi ayant gagné le plus de points classement sur la journée (simples, barème FFTT, points de la feuille de match).
+         */
+        get: operations["previewChampionshipDayInsightsPoster"];
         put?: never;
         post?: never;
         delete?: never;
@@ -183,15 +220,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graphics/season-progression-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renvoie le document HTML autonome de l'affiche des meilleures progressions de la saison
+         * @description Joueurs du club ayant gagné le plus de points depuis le début de la saison, sur la base des matchs validés et en attente toutes compétitions confondues. Seules les progressions positives sont affichées.
+         */
+        get: operations["previewSeasonProgressionPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * @description Catégorie du championnat. Par défaut, senior
+         * @description Catégorie du championnat : senior, jeunes, vétérans ou loisirs. Par défaut, senior
          * @enum {string}
          */
-        DivisionCategory: "senior" | "youth" | "veteran";
+        DivisionCategory: "senior" | "youth" | "veteran" | "leisure";
         /**
          * @description Format de sortie de l'image
          * @enum {string}
@@ -479,6 +536,8 @@ export interface components {
             }[];
             /** @description Rencontres jouées, par journée */
             encounters: components["schemas"]["PlayerEncounter"][];
+            /** @description Parties des autres compétitions de la saison, par exemple le critérium fédéral */
+            otherGames: components["schemas"]["PlayerOtherGame"][];
         };
         GameRecord: {
             won: number;
@@ -496,6 +555,24 @@ export interface components {
             team: components["schemas"]["TeamSummary"];
             /** @description Parties du joueur, vide tant que la feuille de match n'est pas publiée */
             games: components["schemas"]["PlayerGame"][];
+        };
+        PlayerOtherGame: {
+            /**
+             * Format: date
+             * @description Date de la partie
+             */
+            playedOn: string;
+            /** @description Épreuve de la partie */
+            event: string;
+            /** @description Nom de l'adversaire */
+            opponentName: string;
+            /** @description Points de l'adversaire au moment de la partie */
+            opponentPoints: number | null;
+            /** @enum {string} */
+            result: "WON" | "LOST";
+            forfeit: boolean;
+            /** @description Points officiels gagnés ou perdus, null tant qu'ils ne sont pas publiés */
+            pointsDelta: number | null;
         };
         PlayerGame: {
             /** @description Position de la partie sur la feuille de match */
@@ -799,6 +876,40 @@ export interface operations {
             };
         };
     };
+    generateEncountersCaption: {
+        parameters: {
+            query?: {
+                dayNumber?: number;
+                season?: string;
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Légende prête à être copiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                    };
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     previewTopPerformancesPoster: {
         parameters: {
             query: {
@@ -834,7 +945,76 @@ export interface operations {
             };
         };
     };
+    previewChampionshipDayInsightsPoster: {
+        parameters: {
+            query: {
+                /** @description Journée dont les gains de points sont présentés */
+                dayNumber: number;
+                season?: string;
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     previewMonthlyProgressionPoster: {
+        parameters: {
+            query?: {
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+                /** @description Nombre de joueurs affichés. Par défaut, 5 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewSeasonProgressionPoster: {
         parameters: {
             query?: {
                 format?: components["schemas"]["ImageFormat"];

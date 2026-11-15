@@ -41,16 +41,27 @@ const gameKey = (date: string | undefined, opponentName: string | undefined) =>
 const isAbsent = (opponentName: string) =>
   /^absent\b/i.test(opponentName.trim())
 
+/** A zero for a current-month game is provisional until monthly points publish. */
+const hasPublishedPoints = (
+  pointsResult: number | undefined,
+  playedOn: string,
+  currentMonth: string
+): boolean =>
+  pointsResult !== undefined &&
+  !(pointsResult === 0 && playedOn.startsWith(currentMonth))
+
 /**
- * Merges the games validated by the federation with every game known to SPID,
- * keeping the ones of the season only. A SPID game missing from the validated
- * ones still waits for its points: it is stored as not validated.
+ * Merges the federation's games with every game known to SPID, keeping the
+ * ones of the season only. Games without published points still wait for their
+ * official result and are stored as not validated.
  */
 export const mergePlayerGames = (
   validatedGames: FfttPlayerMatch[],
   spidGames: FfttPlayerResult[],
-  seasonName: string
+  seasonName: string,
+  asOf = new Date()
 ): PlayerGameRecord[] => {
+  const currentMonth = asOf.toISOString().slice(0, 7)
   const seasonStart = isoDay(
     new Date(Date.UTC(seasonStartYear(seasonName), 6, 1))
   )
@@ -90,6 +101,11 @@ export const mergePlayerGames = (
     }
 
     const opponentName = game.opponentName ?? spid?.opponentName ?? ''
+    const validated = hasPublishedPoints(
+      game.resultPoints,
+      playedOn,
+      currentMonth
+    )
     records.push({
       fftt_id: game.gameId ?? spid?.gameId ?? null,
       played_on: playedOn,
@@ -101,8 +117,8 @@ export const mergePlayerGames = (
       forfeit: (spid?.isForfeit ?? false) || isAbsent(opponentName),
       coefficient: game.eventCoefficient ?? spid?.eventCoefficient ?? 1,
       event_label: spid?.eventLabel ?? null,
-      validated: true,
-      points_result: game.resultPoints ?? 0,
+      validated,
+      points_result: validated ? (game.resultPoints ?? null) : null,
     })
   }
 

@@ -152,6 +152,14 @@ test('mapFfttDivision carries the category of the championship', () => {
     mapFfttDivision({ ...input, label: 'Vétérans D2' }).category,
     'veteran'
   )
+  assert.equal(
+    mapFfttDivision({
+      ...input,
+      label: 'Départementale 1 Phase 1',
+      eventLabel: 'Championnat Loisir',
+    }).category,
+    'leisure'
+  )
 })
 
 test('reads the points out of the ranking printed on a result sheet', () => {

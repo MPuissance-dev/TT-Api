@@ -169,7 +169,9 @@ const testClient = (overrides: Record<string, unknown> = {}) =>
     serie: 'ABCDEFGHIJKLMNO',
     endpoint: 'https://example.test/players',
     retryDelayMs: 0,
-    sleep: async () => { /* empty */ },
+    sleep: async () => {
+      /* empty */
+    },
     ...overrides,
   })
 
@@ -447,6 +449,23 @@ test('listValidatedGames maps the games validated by the federation', async () =
       eventCoefficient: 0.75,
       opponentOfficialRanking: '12',
       gameId: '13432005',
+    },
+  ])
+})
+
+test('listValidatedGames leaves uncalculated point results unset', async () => {
+  const { result } = await withResponse(
+    `<liste><partie><licence>4419882</licence><vd>V</vd><date>04/10/2026</date>
+      <advnompre>DURAND Bob</advnompre><pointres>-</pointres></partie></liste>`,
+    (client) => client.listValidatedGames('4419882')
+  )
+
+  assert.deepEqual(result, [
+    {
+      licenseNumber: '4419882',
+      result: 'V',
+      date: '04/10/2026',
+      opponentName: 'DURAND Bob',
     },
   ])
 })

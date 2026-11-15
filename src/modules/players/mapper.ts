@@ -6,6 +6,7 @@ import { pointsForGame } from './points.js'
 
 type Schemas = components['schemas']
 type EncounterRow = PlayerDetailsResult['encounters'][number]
+type PlayerGameRow = PlayerDetailsResult['playerGames'][number]
 type MatchRow = EncounterRow['matches'][number]
 type PlayerRow = NonNullable<MatchRow['homePlayer']>
 type Side = 'home' | 'away'
@@ -120,13 +121,28 @@ const mapGame = (
   }
 }
 
+const isTeamChampionship = (eventLabel: string | null): boolean =>
+  eventLabel?.toLocaleLowerCase('fr').includes('championnat') ?? false
+
+const mapOtherGame = (
+  game: PlayerGameRow
+): Schemas['PlayerOtherGame'] => ({
+  playedOn: game.played_on,
+  event: game.event_label ?? 'Autre compétition',
+  opponentName: game.opponent_name,
+  opponentPoints: game.opponent_points,
+  result: game.won ? 'WON' : 'LOST',
+  forfeit: game.forfeit,
+  pointsDelta: game.validated ? game.points_result : null,
+})
+
 const sumPointsDelta = (games: { pointsDelta: number | null }[]): number =>
   games.reduce((total, game) => total + (game.pointsDelta ?? 0), 0)
 
 const emptyRecord = (): Schemas['GameRecord'] => ({ won: 0, lost: 0 })
 
 export const mapPlayerDetails = (
-  { player, encounters }: PlayerDetailsResult,
+  { player, encounters, playerGames }: PlayerDetailsResult,
   criteria: PlayerDetailsCriteria
 ): Schemas['PlayerDetails'] => {
   const record = {
@@ -182,5 +198,8 @@ export const mapPlayerDetails = (
         b.appearances - a.appearances || a.team.name.localeCompare(b.team.name)
     ),
     encounters: playedEncounters,
+    otherGames: playerGames
+      .filter((game) => !isTeamChampionship(game.event_label))
+      .map(mapOtherGame),
   }
 }

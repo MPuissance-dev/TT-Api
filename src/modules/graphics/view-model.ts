@@ -130,13 +130,12 @@ type ApiClubRanking = components['schemas']['ClubRanking']
 export interface PosterProgression {
   readonly rank: number
   readonly playerName: string
-  readonly monthlyPoints: number
-  readonly virtualPoints: number
+  readonly referencePoints: number
+  readonly currentPoints: number
   readonly progression: number
-  readonly pendingGames: number
 }
 
-export interface PosterMonthlyProgression {
+export interface PosterProgressionRanking {
   readonly season: string
   readonly progressions: PosterProgression[]
 }
@@ -148,7 +147,7 @@ export interface PosterMonthlyProgression {
 export const toPosterMonthlyProgression = (
   ranking: ApiClubRanking,
   limit: number
-): PosterMonthlyProgression => ({
+): PosterProgressionRanking => ({
   season: ranking.season,
   progressions: ranking.players
     .filter((entry) => entry.pendingPoints > 0)
@@ -156,9 +155,29 @@ export const toPosterMonthlyProgression = (
     .map((entry, index) => ({
       rank: index + 1,
       playerName: entry.player.fullName ?? '',
-      monthlyPoints: entry.monthlyPoints,
-      virtualPoints: entry.virtualPoints,
+      referencePoints: entry.monthlyPoints,
+      currentPoints: entry.virtualPoints,
       progression: entry.pendingPoints,
-      pendingGames: entry.pendingGames,
+    })),
+})
+
+/**
+ * Keeps the players who gained points since the start of the season, using
+ * the season ranking and its current virtual points.
+ */
+export const toPosterSeasonProgression = (
+  ranking: ApiClubRanking,
+  limit: number
+): PosterProgressionRanking => ({
+  season: ranking.season,
+  progressions: ranking.players
+    .filter((entry) => entry.seasonPoints > 0)
+    .slice(0, limit)
+    .map((entry, index) => ({
+      rank: index + 1,
+      playerName: entry.player.fullName ?? '',
+      referencePoints: entry.virtualPoints - entry.seasonPoints,
+      currentPoints: entry.virtualPoints,
+      progression: entry.seasonPoints,
     })),
 })

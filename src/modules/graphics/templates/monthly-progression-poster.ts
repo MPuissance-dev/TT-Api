@@ -2,13 +2,13 @@ import type { ImageFormat } from '../formats.js'
 import { loadEmbeddedFonts, type EmbeddedFonts } from '../fonts.js'
 import { loadEmbeddedLogo } from '../logo.js'
 import type {
-  PosterMonthlyProgression,
+  PosterProgressionRanking,
   PosterProgression,
 } from '../view-model.js'
 import { escapeHtml, renderPosterDocument } from './poster-shell.js'
 
-export interface MonthlyProgressionPosterInput {
-  readonly monthlyProgression: PosterMonthlyProgression
+export interface ProgressionPosterInput {
+  readonly progressionRanking: PosterProgressionRanking
   readonly format: ImageFormat
   /** Defaults to "Top progressions du mois". */
   readonly title?: string | undefined
@@ -21,11 +21,13 @@ export interface MonthlyProgressionPosterInput {
   readonly logo?: string | null | undefined
   /** Small caps line above the title. */
   readonly overline?: string | undefined
+  /** Replaces the monthly-specific text shown when there are no gains. */
+  readonly emptyMessage?: string | undefined
 }
 
 const defaultTitle = 'Top progressions du mois'
 
-const defaultSubtitle = (progression: PosterMonthlyProgression): string =>
+const defaultSubtitle = (progression: PosterProgressionRanking): string =>
   `Depuis le dernier classement mensuel · Saison ${progression.season}`
 
 const formatPoints = (points: number): string =>
@@ -33,9 +35,6 @@ const formatPoints = (points: number): string =>
     maximumFractionDigits: 2,
     useGrouping: false,
   })
-
-const formatGames = (count: number): string =>
-  `${String(count)} partie${count > 1 ? 's' : ''}`
 
 const renderProgression = (progression: PosterProgression): string => {
   const classes = ['progress', ...(progression.rank === 1 ? ['first'] : [])]
@@ -45,10 +44,9 @@ const renderProgression = (progression: PosterProgression): string => {
     <div class="progress-main">
       <div class="progress-name">${escapeHtml(progression.playerName)}</div>
       <div class="progress-points">
-        <span>${escapeHtml(formatPoints(progression.monthlyPoints))}</span>
+        <span>${escapeHtml(formatPoints(progression.referencePoints))}</span>
         <span class="arrow">→</span>
-        <strong>${escapeHtml(formatPoints(progression.virtualPoints))} pts</strong>
-        <span class="games">· ${escapeHtml(formatGames(progression.pendingGames))}</span>
+        <strong>${escapeHtml(formatPoints(progression.currentPoints))} pts</strong>
       </div>
     </div>
     <div class="progress-gain">
@@ -58,8 +56,8 @@ const renderProgression = (progression: PosterProgression): string => {
   </article>`
 }
 
-const renderEmptyState = (): string =>
-  `<div class="empty">Aucune progression depuis le dernier classement</div>`
+const renderEmptyState = (message: string): string =>
+  `<div class="empty">${escapeHtml(message)}</div>`
 
 /** Styles of the progression cards; the frame comes from the poster shell. */
 const renderProgressionStyles = (): string => `
@@ -171,14 +169,14 @@ const renderProgressionStyles = (): string => `
     body.columns-2 .progress-main { gap: 0; }
     body.columns-2 .gain-value { font-size: calc(48 * var(--unit)); }`
 
-/** Builds the standalone HTML document of the best progressions of the month. */
-export const renderMonthlyProgressionPoster = (
-  input: MonthlyProgressionPosterInput
+/** Builds the standalone HTML document for a progression poster. */
+export const renderProgressionPoster = (
+  input: ProgressionPosterInput
 ): string => {
-  const { monthlyProgression, format } = input
+  const { progressionRanking, format } = input
   const fonts = input.fonts ?? loadEmbeddedFonts()
   const logo = input.logo === undefined ? loadEmbeddedLogo() : input.logo
-  const { progressions } = monthlyProgression
+  const { progressions } = progressionRanking
 
   return renderPosterDocument({
     format,
@@ -186,12 +184,15 @@ export const renderMonthlyProgressionPoster = (
     logo,
     overline: input.overline ?? 'Classement du club',
     title: input.title ?? defaultTitle,
-    subtitle: input.subtitle ?? defaultSubtitle(monthlyProgression),
+    subtitle: input.subtitle ?? defaultSubtitle(progressionRanking),
     dayNumber: null,
     styles: renderProgressionStyles(),
     content:
       progressions.length === 0
-        ? renderEmptyState()
+        ? renderEmptyState(
+            input.emptyMessage ??
+              'Aucune progression depuis le dernier classement'
+          )
         : progressions.map(renderProgression).join(''),
     mainClass: 'progressions',
     footerStart: input.highlightedClubName,

@@ -3,8 +3,10 @@ import test from 'node:test'
 import { chromium } from 'playwright'
 import { imageFormatNames, imageFormats } from './formats.js'
 import { renderEncountersPoster } from './templates/encounters-poster.js'
-import { renderMonthlyProgressionPoster } from './templates/monthly-progression-poster.js'
+import { renderDayInsightsPoster } from './templates/day-insights-poster.js'
+import { renderProgressionPoster } from './templates/monthly-progression-poster.js'
 import { renderTopPerformancesPoster } from './templates/top-performances-poster.js'
+import type { ChampionshipDayInsights } from '../encounters/day-insights.js'
 import type { PosterEncounter, PosterPerformance } from './view-model.js'
 
 /**
@@ -197,16 +199,15 @@ test('no format overflows with the top 5 progressions of the month', async () =>
   try {
     for (const name of imageFormatNames) {
       const format = imageFormats[name]
-      const html = renderMonthlyProgressionPoster({
-        monthlyProgression: {
+      const html = renderProgressionPoster({
+        progressionRanking: {
           season: '2026/2027',
           progressions: [1, 2, 3, 4, 5].map((rank) => ({
             rank,
             playerName: `Jean-Baptiste de La Rochefoucauld-Vandenbergh ${String(rank)}`,
-            monthlyPoints: 2987.25,
-            virtualPoints: 3127.75,
+            referencePoints: 2987.25,
+            currentPoints: 3127.75,
             progression: 140.5,
-            pendingGames: 12,
           })),
         },
         format,
@@ -235,6 +236,80 @@ test('no format overflows with the top 5 progressions of the month', async () =>
           `${name} needs ${String(needed)}px for 5 progressions but only has ${String(available)}px`
         )
         assert.equal(clipped, 0, `${name} clips ${String(clipped)} cards`)
+      } finally {
+        await context.close()
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+test('no format overflows with day insights', async () => {
+  const browser = await chromium.launch()
+  const longName = 'Jean-Baptiste de La Rochefoucauld-Vandenbergh'
+  const insights: ChampionshipDayInsights = {
+    winRates: Array.from({ length: 10 }, (_, rank) => ({
+      playerName: `${longName} ${String(rank)}`,
+      matchesPlayed: 120,
+      matchesWon: 110,
+      percentage: 91.7,
+    })),
+    pointsGains: Array.from({ length: 10 }, (_, rank) => ({
+      playerName: `${longName} ${String(rank)}`,
+      pointsWon: 123.5,
+      matchesPlayed: 4,
+      matchesWon: 4,
+    })),
+  }
+
+  try {
+    for (const name of imageFormatNames) {
+      const format = imageFormats[name]
+      const html = renderDayInsightsPoster({
+        dayNumber: 10,
+        season: '2026/2027',
+        phase: 2,
+        insights,
+        format,
+        highlightedClubName:
+          'Association Sportive et Culturelle de Saint-Herblain',
+      })
+      const context = await browser.newContext({
+        viewport: { width: format.width, height: format.height },
+        locale: 'fr-FR',
+        timezoneId: 'Europe/Paris',
+      })
+
+      try {
+        const page = await context.newPage()
+        await page.setContent(html, { waitUntil: 'load' })
+        await page.evaluate(() => document.fonts.ready)
+        const overflows = await page.evaluate(() => {
+          const main = document.querySelector('.insights')
+          const mainBottom = main?.getBoundingClientRect().bottom ?? 0
+          return [
+            ...[...document.querySelectorAll('.insight-card')]
+              .filter((card) => {
+                const content = card.querySelector('.insight-content')
+                return (
+                  (content !== null &&
+                    content.scrollHeight > content.clientHeight + 2) ||
+                  card.getBoundingClientRect().bottom > mainBottom + 1
+                )
+              })
+              .map((card) => `card ${card.className}`),
+            ...[...document.querySelectorAll('.rate')]
+              .filter((row) => row.scrollWidth > row.clientWidth + 1)
+              .map((row) => `row ${row.className}`),
+          ]
+        })
+
+        assert.deepEqual(
+          overflows,
+          [],
+          `${name} clips content inside an insight card`
+        )
       } finally {
         await context.close()
       }

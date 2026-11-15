@@ -82,6 +82,11 @@ test('the veteran championships are recognized whatever their wording', () => {
   assert.equal(divisionCategoryOf(undefined, 'Vétérans D1'), 'veteran')
 })
 
+test('the leisure championships are kept out of the senior category', () => {
+  assert.equal(divisionCategoryOf('Championnat Loisir'), 'leisure')
+  assert.equal(divisionCategoryOf(undefined, 'D44 Loisirs'), 'leisure')
+})
+
 test('divisions are ordered from the highest level down', () => {
   const labels = [
     'Départementale 2',

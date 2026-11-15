@@ -289,6 +289,44 @@ paths:
               schema:
                 type: string
 
+  /api/graphics/encounters-caption:
+    get:
+      tags:
+        - Graphics
+      summary: Génère une légende de publication à partir des résultats du club sur une journée
+      operationId: generateEncountersCaption
+      parameters:
+        - name: dayNumber
+          in: query
+          schema:
+            type: number
+        - name: season
+          in: query
+          schema:
+            type: string
+        - name: phase
+          in: query
+          schema:
+            type: number
+            enum: [1, 2]
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DivisionCategory'
+      responses:
+        '200':
+          description: Légende prête à être copiée
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text:
+                    type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
   /api/graphics/top-performances-poster/preview:
     get:
       tags:
@@ -301,6 +339,60 @@ paths:
           required: true
           schema:
             type: number
+        - name: season
+          in: query
+          schema:
+            type: string
+        - name: phase
+          in: query
+          schema:
+            type: number
+            enum: [1, 2]
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DivisionCategory'
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
+  /api/graphics/day-insights-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie l'affiche des faits insolites d'une journée de championnat
+      description: >-
+        Résume le top 10 des pourcentages de victoire en simples depuis le
+        début de saison (au moins trois simples disputés) et le top 10 des
+        joueurs du club suivi ayant gagné le plus de points classement sur la
+        journée (simples, barème FFTT, points de la feuille de match).
+      operationId: previewChampionshipDayInsightsPoster
+      parameters:
+        - name: dayNumber
+          in: query
+          required: true
+          description: Journée dont les gains de points sont présentés
+          schema:
+            type: number
+            minimum: 1
         - name: season
           in: query
           schema:
@@ -376,15 +468,56 @@ paths:
         '400':
           description: Aucun club suivi n'est configuré
 
+  /api/graphics/season-progression-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie le document HTML autonome de l'affiche des meilleures progressions de la saison
+      description: >-
+        Joueurs du club ayant gagné le plus de points depuis le début de la
+        saison, sur la base des matchs validés et en attente toutes compétitions
+        confondues. Seules les progressions positives sont affichées.
+      operationId: previewSeasonProgressionPoster
+      parameters:
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Nombre de joueurs affichés. Par défaut, 5
+          schema:
+            type: number
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
 components:
   schemas:
     DivisionCategory:
-      description: Catégorie du championnat. Par défaut, senior
+      description: "Catégorie du championnat : senior, jeunes, vétérans ou loisirs. Par défaut, senior"
       type: string
       enum:
         - senior
         - youth
         - veteran
+        - leisure
 
     ImageFormat:
       description: Format de sortie de l'image
@@ -644,7 +777,7 @@ components:
           description: Equipe à l'extérieur
           $ref: '#/components/schemas/Team'
           nullabe: true
-        
+
     EncounterDetails:
       allOf:
         - $ref: '#/components/schemas/Encounter'
@@ -854,7 +987,7 @@ components:
     PlayerDetails:
       type: object
       required:
-        [id, firstName, lastName, fullName, points, clubName, season, phase, record, teams, encounters]
+        [id, firstName, lastName, fullName, points, clubName, season, phase, record, teams, encounters, otherGames]
       properties:
         id:
           type: string
@@ -910,6 +1043,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlayerEncounter'
+        otherGames:
+          description: Parties des autres compétitions de la saison, par exemple le critérium fédéral
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayerOtherGame'
 
     GameRecord:
       type: object
@@ -944,6 +1082,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlayerGame'
+
+    PlayerOtherGame:
+      type: object
+      required: [playedOn, event, opponentName, opponentPoints, result, forfeit, pointsDelta]
+      properties:
+        playedOn:
+          description: Date de la partie
+          type: string
+          format: date
+        event:
+          description: Épreuve de la partie
+          type: string
+        opponentName:
+          description: Nom de l'adversaire
+          type: string
+        opponentPoints:
+          description: Points de l'adversaire au moment de la partie
+          type: number
+          nullable: true
+        result:
+          type: string
+          enum: [WON, LOST]
+        forfeit:
+          type: boolean
+        pointsDelta:
+          description: Points officiels gagnés ou perdus, null tant qu'ils ne sont pas publiés
+          type: number
+          nullable: true
 
     PlayerGame:
       type: object
@@ -1017,7 +1183,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Player'
-          
+
     Player:
       type: object
       properties:
@@ -1031,7 +1197,7 @@ components:
         points:
           description: Nombre de points du joueur
           type: number
-          
+
     EncounterStatus:
       type: string
       enum:

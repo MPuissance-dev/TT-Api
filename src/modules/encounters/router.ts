@@ -24,7 +24,7 @@ export const createEncountersRouter = (
               phase: { type: 'number', enum: [1, 2] },
               category: {
                 type: 'string',
-                enum: ['senior', 'youth', 'veteran'],
+                enum: ['senior', 'youth', 'veteran', 'leisure'],
               },
             },
           },
@@ -45,7 +45,7 @@ export const createEncountersRouter = (
               phase: { type: 'number', enum: [1, 2] },
               category: {
                 type: 'string',
-                enum: ['senior', 'youth', 'veteran'],
+                enum: ['senior', 'youth', 'veteran', 'leisure'],
               },
             },
           },
@@ -68,7 +68,7 @@ export const createEncountersRouter = (
               phase: { type: 'number', enum: [1, 2] },
               category: {
                 type: 'string',
-                enum: ['senior', 'youth', 'veteran'],
+                enum: ['senior', 'youth', 'veteran', 'leisure'],
               },
               limit: { type: 'number', minimum: 1, maximum: 10 },
             },
