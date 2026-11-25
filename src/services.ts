@@ -14,7 +14,12 @@ import {
   type FindClubRanking,
   type FindPlayerDetails,
 } from './modules/players/db.js'
-import { findTeamDetails, type FindTeamDetails } from './modules/teams/db.js'
+import {
+  findClubStandingRows,
+  findTeamDetails,
+  type FindClubStandingRows,
+  type FindTeamDetails,
+} from './modules/teams/db.js'
 import { createFfttClient, type FfttClient } from './modules/fftt/client.js'
 import {
   createFfttSynchronizer,
@@ -30,6 +35,7 @@ export interface AppServices {
   }
   teams: {
     findTeamDetails: FindTeamDetails
+    findClubStandingRows: FindClubStandingRows
   }
   players: {
     findPlayerDetails: FindPlayerDetails
@@ -56,6 +62,7 @@ export const services: AppServices = {
   },
   teams: {
     findTeamDetails,
+    findClubStandingRows,
   },
   players: {
     findPlayerDetails,

@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   inArray,
+  max,
   or,
   sql,
 } from 'drizzle-orm'
@@ -22,6 +23,7 @@ import {
 } from '../../db/schemas/index.js'
 import type { ChampionshipPhase } from '../seasons/season.js'
 import type { DivisionCategory } from '../divisions/division.js'
+import type { PoolStandingRow } from './standings.js'
 
 export interface TeamDetailsCriteria {
   season: string
@@ -139,6 +141,84 @@ export const buildFindTeamDetails =
 export type FindTeamDetails = ReturnType<typeof buildFindTeamDetails>
 
 export const findTeamDetails = buildFindTeamDetails(db)
+
+export interface ClubStandingsCriteria extends TeamDetailsCriteria {
+  clubNumber: string
+}
+
+/**
+ * Whole rankings of the pools where the club has a team, plus the latest
+ * championship day played there so posters can tell how fresh they are.
+ */
+export const buildFindClubStandingRows =
+  (database: Database) =>
+  async (
+    criteria: ClubStandingsCriteria
+  ): Promise<{ rows: PoolStandingRow[]; latestDayNumber: number | null }> => {
+    const poolsOfPhase = database
+      .select({ id: pools.id })
+      .from(pools)
+      .innerJoin(divisions, eq(pools.divisionId, divisions.id))
+      .innerJoin(seasons, eq(divisions.seasonId, seasons.id))
+      .where(
+        and(
+          eq(seasons.name, criteria.season),
+          eq(divisions.phase, criteria.phase),
+          eq(divisions.category, criteria.category)
+        )
+      )
+    const poolsOfClub = database
+      .select({ id: team_ranking.pool_id })
+      .from(team_ranking)
+      .innerJoin(teams, eq(team_ranking.team_id, teams.id))
+      .innerJoin(clubs, eq(teams.clubId, clubs.id))
+      .where(
+        and(
+          eq(clubs.numero, criteria.clubNumber),
+          inArray(team_ranking.pool_id, poolsOfPhase)
+        )
+      )
+
+    const rows = await database
+      .select({
+        poolId: pools.id,
+        poolName: pools.name,
+        divisionName: divisions.name,
+        divisionLevel: divisions.level,
+        teamId: teams.id,
+        teamName: teams.name,
+        teamNumber: teams.number,
+        clubNumber: clubs.numero,
+        rank: team_ranking.rank,
+        points: team_ranking.points,
+        played: team_ranking.played,
+        wins: team_ranking.wins,
+        draws: team_ranking.draws,
+        losses: team_ranking.losses,
+      })
+      .from(team_ranking)
+      .innerJoin(pools, eq(team_ranking.pool_id, pools.id))
+      .innerJoin(divisions, eq(pools.divisionId, divisions.id))
+      .innerJoin(teams, eq(team_ranking.team_id, teams.id))
+      .innerJoin(clubs, eq(teams.clubId, clubs.id))
+      .where(inArray(team_ranking.pool_id, poolsOfClub))
+
+    const [latest] = await database
+      .select({ dayNumber: max(encounters.championship_day_number) })
+      .from(encounters)
+      .where(
+        and(
+          inArray(encounters.pool_id, poolsOfClub),
+          eq(encounters.status, 'played')
+        )
+      )
+
+    return { rows, latestDayNumber: latest?.dayNumber ?? null }
+  }
+
+export type FindClubStandingRows = ReturnType<typeof buildFindClubStandingRows>
+
+export const findClubStandingRows = buildFindClubStandingRows(db)
 
 export type TeamDetailsResult = NonNullable<
   Awaited<ReturnType<typeof findTeamDetails>>

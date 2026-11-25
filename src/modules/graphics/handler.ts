@@ -17,6 +17,8 @@ import { loadClubRanking } from '../players/handler.js'
 import { phaseFromDate, seasonNameFromDate } from '../seasons/season.js'
 import type { components, operations } from '../../types/api.js'
 import { renderDayInsightsPoster } from './templates/day-insights-poster.js'
+import { renderTeamStandingsPoster } from './templates/team-standings-poster.js'
+import { buildClubTeamStandings } from '../teams/standings.js'
 
 export type EncountersPosterQuery =
   components['schemas']['EncountersPosterRequest']
@@ -218,6 +220,45 @@ export const createSeasonProgressionPosterPreviewHandler = (
         request.query.subtitle ??
         `Depuis le début de la saison · Saison ${ranking.season}`,
       emptyMessage: 'Aucune progression sur cette saison',
+      highlightedClubName: appServices.graphics.highlightedClubName,
+    })
+
+    return reply.header('content-type', 'text/html; charset=utf-8').send(html)
+  }
+}
+
+type TeamStandingsPreviewRequest = FastifyRequest<{
+  Querystring: operations['previewTeamStandingsPoster']['parameters']['query']
+}>
+
+/** Rank of every team of the followed club, with the teams around it. */
+export const createTeamStandingsPosterPreviewHandler = (
+  appServices: AppServices = services
+) => {
+  return async (request: TeamStandingsPreviewRequest, reply: FastifyReply) => {
+    const clubNumber = appServices.followedClubNumber
+    if (clubNumber === undefined) {
+      return reply.code(400).send(missingClubError)
+    }
+
+    const season = request.query?.season ?? seasonNameFromDate()
+    const phase = request.query?.phase ?? phaseFromDate()
+    const { rows, latestDayNumber } =
+      await appServices.teams.findClubStandingRows({
+        season,
+        phase,
+        category: request.query?.category ?? 'senior',
+        clubNumber,
+      })
+
+    const html = renderTeamStandingsPoster({
+      standings: buildClubTeamStandings(rows, clubNumber),
+      season,
+      phase,
+      latestDayNumber,
+      format: resolveImageFormat(request.query?.format),
+      title: request.query?.title,
+      subtitle: request.query?.subtitle,
       highlightedClubName: appServices.graphics.highlightedClubName,
     })
 

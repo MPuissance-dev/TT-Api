@@ -6,7 +6,9 @@ import { renderEncountersPoster } from './templates/encounters-poster.js'
 import { renderDayInsightsPoster } from './templates/day-insights-poster.js'
 import { renderProgressionPoster } from './templates/monthly-progression-poster.js'
 import { renderTopPerformancesPoster } from './templates/top-performances-poster.js'
+import { renderTeamStandingsPoster } from './templates/team-standings-poster.js'
 import type { ChampionshipDayInsights } from '../encounters/day-insights.js'
+import type { ClubTeamStanding } from '../teams/standings.js'
 import type { PosterEncounter, PosterPerformance } from './view-model.js'
 
 /**
@@ -312,6 +314,92 @@ test('no format overflows with day insights', async () => {
         )
       } finally {
         await context.close()
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+const overflowingStanding = (number: number): ClubTeamStanding => {
+  const teamName = `Association Sportive de Saint-Herblain ${String(number)}`
+  return {
+    teamName,
+    divisionName: 'Pré-Nationale Messieurs Pays de la Loire',
+    poolName: `Poule ${String(number)}`,
+    rank: 10,
+    teamCount: 12,
+    points: 188,
+    played: 22,
+    wins: 10,
+    draws: 10,
+    losses: 10,
+    neighbours: [9, 10, 11].map((rank) => ({
+      rank,
+      teamName:
+        rank === 10 ? teamName : `Entente Pongiste Vandenbergh ${String(rank)}`,
+      points: 188,
+      isClubTeam: rank === 10,
+      isCurrent: rank === 10,
+    })),
+  }
+}
+
+test('no format overflows with the standings of many club teams', async () => {
+  const browser = await chromium.launch()
+
+  try {
+    for (const teamCount of [1, 3, 8, 12]) {
+      for (const name of imageFormatNames) {
+        const format = imageFormats[name]
+        const html = renderTeamStandingsPoster({
+          standings: Array.from({ length: teamCount }, (_, index) =>
+            overflowingStanding(index + 1)
+          ),
+          season: '2026/2027',
+          phase: 2,
+          latestDayNumber: 10,
+          format,
+          highlightedClubName:
+            'Association Sportive et Culturelle de Saint-Herblain',
+        })
+        const context = await browser.newContext({
+          viewport: { width: format.width, height: format.height },
+          locale: 'fr-FR',
+          timezoneId: 'Europe/Paris',
+        })
+
+        try {
+          const page = await context.newPage()
+          await page.setContent(html, { waitUntil: 'load' })
+          await page.evaluate(() => document.fonts.ready)
+
+          const { needed, available, clipped } = await page.evaluate(
+            measureCardStack,
+            { container: '.standings', card: '.standing' }
+          )
+          const overflowing = await page.evaluate(
+            () =>
+              [...document.querySelectorAll('.standing')].filter(
+                (card) =>
+                  card.scrollHeight > card.clientHeight + 1 ||
+                  card.scrollWidth > card.clientWidth + 1
+              ).length
+          )
+
+          assert.ok(
+            needed <= available,
+            `${name} needs ${String(needed)}px for ${String(teamCount)} teams but only has ${String(available)}px`
+          )
+          assert.equal(clipped, 0, `${name} clips ${String(clipped)} cards`)
+          assert.equal(
+            overflowing,
+            0,
+            `${name} overflows ${String(overflowing)} cards with ${String(teamCount)} teams`
+          )
+        } finally {
+          await context.close()
+        }
       }
     }
   } finally {

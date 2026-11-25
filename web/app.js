@@ -224,7 +224,8 @@ const renderCalendar = async (params) => {
 
   app.innerHTML = `
     <a href="#/" class="back">← Changer de calendrier</a>
-    <h1>${escape(categoryLabels[context.category])} · Phase ${context.phase}</h1>
+    <h1>${escape(categoryLabels[context.category])} · Phase ${context.phase}
+      <a class="day-action" href="#/poster?${query({ ...context, kind: 'team-standings' })}">Point classements</a></h1>
     <p class="muted">Saison ${escape(context.season)}</p>
     ${days.length === 0 ? '<p class="card muted">Aucune rencontre pour ce calendrier.</p>' : days.join('')}`
 }
@@ -594,6 +595,13 @@ const posterKinds = {
     path: '/api/graphics/day-insights-poster/preview',
     file: 'faits-insolites',
   },
+  'team-standings': {
+    label: 'Point classements',
+    path: '/api/graphics/team-standings-poster/preview',
+    file: 'point-classements',
+    /* Rankings are not tied to a championship day. */
+    phaseWide: true,
+  },
   'monthly-progression': {
     label: 'Top progressions du mois',
     path: '/api/graphics/monthly-progression-poster/preview',
@@ -627,8 +635,11 @@ const renderPoster = async (params) => {
   }
   const { kind: _kind, ...previewOptions } = options
   const clubPoster = posterKinds[kind].club === true
+  const showDay =
+    Boolean(context.dayNumber) && !clubPoster && !posterKinds[kind].phaseWide
+  const { dayNumber: _dayNumber, ...phaseContext } = context
   const previewUrl = `${posterKinds[kind].path}?${query({
-    ...(clubPoster ? {} : context),
+    ...(clubPoster ? {} : showDay ? context : phaseContext),
     ...previewOptions,
   })}`
 
@@ -642,7 +653,7 @@ const renderPoster = async (params) => {
             category: context.category,
           })}" class="back">← Retour au calendrier</a>`
     }
-    <h1>${kind === 'encounters' ? 'Affiche' : escape(posterKinds[kind].label)}${context.dayNumber && !clubPoster ? ` · Journée ${escape(context.dayNumber)}` : ''}</h1>
+    <h1>${kind === 'encounters' ? 'Affiche' : escape(posterKinds[kind].label)}${showDay ? ` · Journée ${escape(context.dayNumber)}` : ''}</h1>
     <p class="muted">${
       clubPoster
         ? `Saison ${escape(currentSeason())}`
@@ -772,7 +783,7 @@ const renderPoster = async (params) => {
       })
       const link = document.createElement('a')
       link.href = dataUrl
-      link.download = `${posterKinds[kind].file}-${context.dayNumber && !clubPoster ? `j${context.dayNumber}-` : ''}${options.format}.png`
+      link.download = `${posterKinds[kind].file}-${showDay ? `j${context.dayNumber}-` : ''}${options.format}.png`
       link.click()
     } catch (error) {
       errorBox.textContent = `Export impossible : ${error.message}`

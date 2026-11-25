@@ -41,19 +41,28 @@ const renderWinRates = (
 
 const renderPointsGains = (
   gains: ChampionshipDayInsights['pointsGains']
-): string =>
-  gains.length === 0
-    ? '<div class="insight-empty">Aucun point gagné sur la journée</div>'
-    : `<ol class="rates gains">${gains
-        .map(
-          (entry, index) => `<li class="rate gain">
+): string => {
+  if (gains.length === 0) {
+    return '<div class="insight-empty">Aucun point gagné sur la journée</div>'
+  }
+  const maxGain = Math.max(...gains.map((entry) => entry.pointsWon))
+  const barPercentage = (points: number): number =>
+    maxGain > 0 ? Math.max(0, Math.min(100, (points / maxGain) * 100)) : 0
+
+  return `<ol class="rates gains">${gains
+    .map(
+      (
+        entry,
+        index
+      ) => `<li class="rate gain" style="--pct: ${barPercentage(entry.pointsWon).toFixed(1)}%">
             <span class="rate-rank">${String(index + 1)}</span>
             <span class="rate-name">${escapeHtml(entry.playerName)}</span>
             <span class="rate-record">${String(entry.matchesWon)}/${String(entry.matchesPlayed)}</span>
             <span class="gain-points">${signedPoints(entry.pointsWon)} pts</span>
           </li>`
-        )
-        .join('')}</ol>`
+    )
+    .join('')}</ol>`
+}
 
 const renderInsightStyles = (): string => `
     .insights {
@@ -153,17 +162,13 @@ const renderInsightStyles = (): string => `
     .rate-name { flex: 1; font-weight: 700; }
     .rate-record { flex: none; color: var(--text-soft); font-size: calc(16 * var(--unit)); }
     .rate-pct { flex: none; min-width: calc(60 * var(--unit)); font-weight: 900; text-align: right; }
-    .gain { background: rgba(255, 255, 255, 0.05); }
-    .gain:first-child { background: rgba(70, 144, 180, 0.5); }
     .gain-points {
       flex: none;
       min-width: calc(110 * var(--unit));
-      color: var(--club-blue);
       font-weight: 900;
       text-align: right;
       white-space: nowrap;
     }
-    .gain:first-child .gain-points { color: #fff; }
     body.columns-2 .insights { gap: calc(12 * var(--unit)); }
     body.columns-2 .insight-card { padding: calc(12 * var(--unit)) calc(16 * var(--unit)); gap: calc(8 * var(--unit)); }
     body.columns-2 .insight-heading { font-size: calc(17 * var(--unit)); }

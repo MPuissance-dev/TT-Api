@@ -5,6 +5,7 @@ import {
   createDayInsightsPosterPreviewHandler,
   createMonthlyProgressionPosterPreviewHandler,
   createSeasonProgressionPosterPreviewHandler,
+  createTeamStandingsPosterPreviewHandler,
   createTopPerformancesPosterPreviewHandler,
 } from './handler.js'
 import { imageFormatNames } from './formats.js'
@@ -126,6 +127,27 @@ export const createGraphicsRouter = (
         },
       },
       createSeasonProgressionPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
+      '/team-standings-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              season: posterProperties.season,
+              phase: posterProperties.phase,
+              category: posterProperties.category,
+              format: posterProperties.format,
+              title: posterProperties.title,
+              subtitle: posterProperties.subtitle,
+            },
+          },
+        },
+      },
+      createTeamStandingsPosterPreviewHandler(appServices)
     )
   }
 }

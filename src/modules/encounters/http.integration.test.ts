@@ -340,3 +340,35 @@ test('GET /api/graphics/day-insights-poster/preview renders championship-day fac
   assert.ok(response.body.includes('Top victoires en simple'))
   assert.ok(!response.body.includes('Le simple le plus serré'))
 })
+
+test('GET /api/graphics/team-standings-poster/preview sums up the standings of the club teams', async (t) => {
+  const testDatabase = createTestDatabase()
+  await testDatabase.truncate()
+  await seedDatabase(testDatabase.database)
+
+  const app = await createServer({ logger: false, config: testConfig })
+
+  t.after(async () => {
+    await app.close()
+    await testDatabase.close()
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/api/graphics/team-standings-poster/preview?season=2025/2026&phase=2&format=instagram-square',
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.match(response.headers['content-type'] as string, /text\/html/)
+  assert.ok(response.body.includes('Classements des équipes'))
+  assert.ok(
+    response.body.includes('Après la journée 1 · Saison 2025/2026 · Phase 2')
+  )
+  assert.ok(response.body.includes('TT Paris 1'))
+  assert.ok(response.body.includes('TT Paris 2'))
+  assert.ok(response.body.includes('TT Lyon 1'))
+  assert.ok(
+    response.body.indexOf('TT Paris 1') < response.body.indexOf('TT Paris 2')
+  )
+  assert.ok(!response.body.includes('Poule Jeunes'))
+})

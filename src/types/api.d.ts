@@ -200,6 +200,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graphics/team-standings-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renvoie l'affiche du point classements des équipes du club suivi
+         * @description Une carte par équipe du club suivi engagée dans le championnat (sénior par défaut) : division et poule, place, points, victoires, nuls et défaites, ainsi qu'un mini-classement avec l'équipe juste au-dessus et juste en dessous. La dernière journée jouée dans ces poules est rappelée dans le sous-titre.
+         */
+        get: operations["previewTeamStandingsPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/graphics/monthly-progression-poster/preview": {
         parameters: {
             query?: never;
@@ -950,6 +970,40 @@ export interface operations {
             query: {
                 /** @description Journée dont les gains de points sont présentés */
                 dayNumber: number;
+                season?: string;
+                phase?: 1 | 2;
+                category?: components["schemas"]["DivisionCategory"];
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewTeamStandingsPoster: {
+        parameters: {
+            query?: {
                 season?: string;
                 phase?: 1 | 2;
                 category?: components["schemas"]["DivisionCategory"];

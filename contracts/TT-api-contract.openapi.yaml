@@ -428,6 +428,54 @@ paths:
         '400':
           description: Aucun club suivi n'est configuré
 
+  /api/graphics/team-standings-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie l'affiche du point classements des équipes du club suivi
+      description: >-
+        Une carte par équipe du club suivi engagée dans le championnat (sénior
+        par défaut) : division et poule, place, points, victoires, nuls et
+        défaites, ainsi qu'un mini-classement avec l'équipe juste au-dessus et
+        juste en dessous. La dernière journée jouée dans ces poules est
+        rappelée dans le sous-titre.
+      operationId: previewTeamStandingsPoster
+      parameters:
+        - name: season
+          in: query
+          schema:
+            type: string
+        - name: phase
+          in: query
+          schema:
+            type: number
+            enum: [1, 2]
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/DivisionCategory'
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
   /api/graphics/monthly-progression-poster/preview:
     get:
       tags:

@@ -54,6 +54,20 @@ test('shows season win rates and the biggest points gains of the day', () => {
   assert.ok(html.includes('Mellinet TT'))
 })
 
+test('sizes points gain bars relative to the biggest gain', () => {
+  const html = render(
+    insights({
+      pointsGains: [
+        { playerName: 'A', pointsWon: 20, matchesPlayed: 3, matchesWon: 3 },
+        { playerName: 'B', pointsWon: 10, matchesPlayed: 3, matchesWon: 2 },
+      ],
+    })
+  )
+
+  assert.ok(html.includes('class="rate gain" style="--pct: 100.0%"'))
+  assert.ok(html.includes('class="rate gain" style="--pct: 50.0%"'))
+})
+
 test('renders explicit empty states when a day has no standout results', () => {
   const html = render({ winRates: [], pointsGains: [] })
 

@@ -81,6 +81,85 @@ test('listPools extracts the pool identifier from the result link', async () => 
   }
 })
 
+const rankingXml = (teams: [number, string, number][]) => `
+  <liste>${teams
+    .map(
+      ([rank, team, points]) => `
+    <classement>
+      <poule>Poule 1</poule><clt>${String(rank)}</clt><equipe>${team}</equipe>
+      <joue>5</joue><pts>${String(points)}</pts><numero>44000000</numero>
+    </classement>`
+    )
+    .join('')}
+  </liste>`
+
+const rankingClient = () =>
+  createFfttClient({
+    applicationCode: 'A001',
+    password: 'password',
+    serie: 'ABCDEFGHIJKLMNO',
+  })
+
+test('listPoolRankings reads the current standing, not the pool draw', async () => {
+  const originalFetch = globalThis.fetch
+  const actions: (string | null)[] = []
+
+  globalThis.fetch = async (input) => {
+    const action = new URL(String(input)).searchParams.get('action')
+    actions.push(action)
+    return new Response(
+      action === 'classement'
+        ? rankingXml([
+            [1, 'MESANGER 1', 13],
+            [2, 'MELLINET 1', 5],
+          ])
+        : rankingXml([
+            [1, 'MELLINET 1', 5],
+            [2, 'MESANGER 1', 13],
+          ])
+    )
+  }
+
+  try {
+    const rankings = await rankingClient().listPoolRankings('263395', '1502601')
+
+    assert.deepEqual(actions, ['classement'])
+    assert.deepEqual(
+      rankings.map((ranking) => [ranking.rank, ranking.teamLabel]),
+      [
+        [1, 'MESANGER 1'],
+        [2, 'MELLINET 1'],
+      ]
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('listPoolRankings falls back on the pool draw without a standing yet', async () => {
+  const originalFetch = globalThis.fetch
+  const actions: (string | null)[] = []
+
+  globalThis.fetch = async (input) => {
+    const action = new URL(String(input)).searchParams.get('action')
+    actions.push(action)
+    return new Response(
+      action === 'classement'
+        ? '<liste></liste>'
+        : rankingXml([[1, 'MELLINET 1', 0]])
+    )
+  }
+
+  try {
+    const rankings = await rankingClient().listPoolRankings('263395', '1502601')
+
+    assert.deepEqual(actions, ['classement', 'initial'])
+    assert.equal(rankings[0]?.teamLabel, 'MELLINET 1')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('decodes the ISO-8859-1 responses of the FFTT', async () => {
   const originalFetch = globalThis.fetch
   const body = Buffer.from(

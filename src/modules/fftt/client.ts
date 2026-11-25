@@ -832,33 +832,27 @@ export const createFfttClient = (config: FfttClientConfig) => {
       ).map((node) => mapPool(node, divisionId))
     },
 
+    /**
+     * `classement` is the current standing. `initial` lists the teams in the
+     * order of the pool draw, with up to date points but a `clt` that is not a
+     * rank: it is only a fallback for a pool without a standing yet.
+     */
     async listPoolRankings(
       divisionId: string,
       poolId?: string
     ): Promise<FfttTeamRanking[]> {
-      const initialRankings = await nodes('xml_result_equ.php', 'classement', {
-        action: 'initial',
-        auto: '1',
-        D1: divisionId,
-        ...(poolId === undefined ? {} : { cx_poule: poolId }),
-      })
-      if (initialRankings.length > 0 || poolId === undefined) {
-        return initialRankings.map((node) =>
-          mapRanking(node, poolId ?? divisionId)
-        )
-      }
+      const rankingsOf = async (action: 'classement' | 'initial') =>
+        (
+          await nodes('xml_result_equ.php', 'classement', {
+            action,
+            auto: '1',
+            D1: divisionId,
+            ...(poolId === undefined ? {} : { cx_poule: poolId }),
+          })
+        ).map((node) => mapRanking(node, poolId ?? divisionId))
 
-      const alternateRankings = await nodes(
-        'xml_result_equ.php',
-        'classement',
-        {
-          action: 'classement',
-          auto: '1',
-          D1: divisionId,
-          cx_poule: poolId,
-        }
-      )
-      return alternateRankings.map((node) => mapRanking(node, poolId))
+      const rankings = await rankingsOf('classement')
+      return rankings.length > 0 ? rankings : rankingsOf('initial')
     },
 
     async listPoolEncounters(
