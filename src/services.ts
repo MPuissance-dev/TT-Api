@@ -20,6 +20,7 @@ import {
   type FindClubStandingRows,
   type FindTeamDetails,
 } from './modules/teams/db.js'
+import { pingDatabase } from './db/index.js'
 import { createFfttClient, type FfttClient } from './modules/fftt/client.js'
 import {
   createFfttSynchronizer,
@@ -51,6 +52,8 @@ export interface AppServices {
   followedClubNumber?: string | undefined
   /** Key callers must present to trigger an FFTT synchronization; none closes those routes. */
   synchronizationApiKey?: string | undefined
+  /** Rejects when the database cannot be reached, used by GET /health. */
+  checkDatabase: () => Promise<void>
 }
 
 const unconfiguredClient = createFfttClient({})
@@ -73,4 +76,5 @@ export const services: AppServices = {
   fftt: unconfiguredClient,
   ffttSynchronization: createFfttSynchronizer(unconfiguredClient),
   graphics: {},
+  checkDatabase: pingDatabase,
 }

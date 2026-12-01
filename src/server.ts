@@ -23,10 +23,14 @@ const schema = {
       type: 'string',
       default: 3000,
     },
+    HOST: {
+      type: 'string',
+      default: 'localhost',
+    },
     DATABASE_URL: {
       type: 'string',
     },
-    FFTT_APPILICATION_CODE: {
+    FFTT_APPLICATION_CODE: {
       type: 'string',
     },
     FFTT_PWD: {
@@ -66,8 +70,9 @@ declare module 'fastify' {
   interface FastifyInstance {
     config: {
       PORT: string
+      HOST: string
       DATABASE_URL: string
-      FFTT_APPILICATION_CODE?: string
+      FFTT_APPLICATION_CODE?: string
       FFTT_PWD?: string
       FFTT_SERIE?: string
       FFTT_CLUB_NUMBER?: string
@@ -187,7 +192,7 @@ export const createServer = async ({
   }
 
   const configuredFftt = createFfttClient({
-    applicationCode: fastify.config.FFTT_APPILICATION_CODE,
+    applicationCode: fastify.config.FFTT_APPLICATION_CODE,
     password: fastify.config.FFTT_PWD,
     serie: fastify.config.FFTT_SERIE,
     maxConcurrentRequests: positiveNumber(
@@ -217,6 +222,20 @@ export const createServer = async ({
     followedClubNumber: fastify.config.FFTT_CLUB_NUMBER,
     synchronizationApiKey: fastify.config.FFTT_SYNC_API_KEY,
   }
+
+  fastify.get(
+    '/health',
+    { config: { rateLimit: false } },
+    async (request, reply) => {
+      try {
+        await configuredServices.checkDatabase()
+        return { status: 'ok' }
+      } catch (error) {
+        request.log.error(error, 'Health check failed')
+        return reply.status(503).send({ status: 'unavailable' })
+      }
+    }
+  )
 
   await fastify.register(createEncountersRouter(configuredServices), {
     prefix: '/api/encounters',

@@ -19,23 +19,24 @@ L'interface `web/app.js` reste en JavaScript : elle est verifiee via JSDoc
 (`// @ts-check`) avec `tsconfig.web.json`, en mode non strict. Ce fichier est a
 la racine pour ne pas etre servi par `@fastify/static`.
 
-Le projet utilise **TypeScript 7 et TypeScript 6 cote a cote**, comme le
-recommande l'annonce de TypeScript 7. La raison est que ni `typescript-eslint`
-ni `openapi-typescript` ne supportent encore l'API de TS 7 : ils refusent de
-demarrer au-dela de TS 6.
+Le projet utilise **TypeScript 7 et TypeScript 5.9 cote a cote**, comme le
+recommande l'annonce de TypeScript 7. La raison est que les outils ne
+supportent pas encore TS 7 : `typescript-eslint` exige TS < 6.1 et
+`openapi-typescript` exige TS 5.
 
-- `typescript` est en 6.0.3, et c'est la version que resolvent les outils et
-  l'editeur ;
+- `typescript` est fige en 5.9.3, et c'est la version que resolvent les outils
+  et l'editeur ;
 - `typescript7` est un alias npm vers TypeScript 7, utilise uniquement par
   `npm run typecheck`.
 
-Attention : `npx tsc` invoque **TypeScript 6**. Pour verifier le projet avec
+Attention : `npx tsc` invoque **TypeScript 5.9**. Pour verifier le projet avec
 TypeScript 7, passer par `npm run typecheck`. Les deux versions compilent le
 projet sans erreur aujourd'hui.
 
 Quand `typescript-eslint` supportera TS >= 7.1
-([issue #10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)),
-l'alias pourra etre retire et `typescript` repasser en 7.
+([issue #10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940))
+et `openapi-typescript` TS 7, l'alias pourra etre retire et `typescript`
+repasser en 7.
 
 ### Drizzle
 
@@ -140,7 +141,7 @@ Quand tu ajoutes ou modifies une table :
 - `db:generate` sert quand **le schema change**
 - `db:migrate` sert quand **tu veux synchroniser la base avec les migrations**
 - `db:seed` est pratique pour repartir d'un jeu de donnees coherent en local
-- Le projet charge `DATABASE_URL` via `dotenv`, donc un fichier `.env` a la racine est suffisant
+- Le projet charge sa configuration via `dotenv` : copier `.env.example` en `.env` a la racine puis le completer
 - `db:local:reset` supprime puis recree completement la base PostgreSQL locale
 - `db:local:destroy` supprime le conteneur Podman et son volume persistant
 
@@ -317,7 +318,8 @@ Par defaut la synchronisation est incrementale :
 | --- | --- |
 | `DATABASE_URL` | Connexion PostgreSQL |
 | `PORT` | Port d'ecoute de l'API |
-| `FFTT_APPILICATION_CODE` | Code application fourni par la FFTT |
+| `HOST` | Interface d'ecoute (defaut `localhost`). `0.0.0.0` pour un conteneur ou un acces depuis le reseau |
+| `FFTT_APPLICATION_CODE` | Code application fourni par la FFTT |
 | `FFTT_PWD` | Mot de passe de l'application FFTT |
 | `FFTT_SERIE` | Serie associee a l'application FFTT |
 | `FFTT_CLUB_NUMBER` | Numero du club suivi (ex. `12440004`), utilise par defaut a la synchronisation et pour mettre en avant ses equipes et victoires sur les affiches |
@@ -336,6 +338,13 @@ Par defaut la synchronisation est incrementale :
 - Limite globale de 300 requetes par minute et par IP (`@fastify/rate-limit`).
   Derriere un reverse proxy, toutes les requetes partagent l'IP du proxy :
   il faudra alors activer `trustProxy` dans Fastify.
+
+### Supervision et arret
+
+- `GET /health` repond `200 {"status":"ok"}` si la base repond, `503` sinon.
+  Cette route n'est pas soumise a la limite de requetes.
+- Sur `SIGINT`/`SIGTERM`, le serveur cesse d'accepter des connexions, termine
+  les requetes en cours puis ferme le pool PostgreSQL.
 
 ### Mise a jour incrementale
 

@@ -14,5 +14,12 @@ export const db = drizzle({ client: pool, schema: { ...schema, ...relations } })
 export type Database = typeof db
 
 export async function init_db() {
-  await pool.connect()
+  const client = await pool.connect()
+  client.release()
 }
+
+export const pingDatabase = async (): Promise<void> => {
+  await pool.query('select 1')
+}
+
+export const closeDatabase = (): Promise<void> => pool.end()

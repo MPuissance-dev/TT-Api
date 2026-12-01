@@ -220,7 +220,7 @@ const createRequestParameters = (
     serie: requiredConfig('FFTT_SERIE', config.serie),
     tm: timestamp,
     tmc: createHmac('sha1', passwordHash).update(timestamp).digest('hex'),
-    id: requiredConfig('FFTT_APPILICATION_CODE', config.applicationCode),
+    id: requiredConfig('FFTT_APPLICATION_CODE', config.applicationCode),
   }
 }
 
