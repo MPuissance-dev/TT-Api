@@ -49,6 +49,8 @@ export interface AppServices {
   }
   /** FFTT number of the club the API is built for, used to flag its own teams. */
   followedClubNumber?: string | undefined
+  /** Key callers must present to trigger an FFTT synchronization; none closes those routes. */
+  synchronizationApiKey?: string | undefined
 }
 
 const unconfiguredClient = createFfttClient({})

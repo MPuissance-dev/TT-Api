@@ -945,7 +945,34 @@ const showSyncStatus = (html, kind) => {
   })
 }
 
+const syncKeyStorage = 'tt-api.fftt-sync-api-key'
+
+/* The key lives for the browser tab only, and is asked for again once refused. */
+const synchronizationKey = () => {
+  const stored = sessionStorage.getItem(syncKeyStorage)
+  if (stored) {
+    return stored
+  }
+  const entered = window
+    .prompt('Clé d’API de synchronisation FFTT (FFTT_SYNC_API_KEY) :')
+    ?.trim()
+  if (!entered) {
+    return null
+  }
+  sessionStorage.setItem(syncKeyStorage, entered)
+  return entered
+}
+
 const runSynchronization = async ({ button, url, body, pending, success }) => {
+  const key = synchronizationKey()
+  if (key === null) {
+    showSyncStatus(
+      'Synchronisation annulée : une clé d’API est requise.',
+      'failure'
+    )
+    return
+  }
+
   const label = button.querySelector('[data-label]')
   const idleLabel = label.textContent
   button.disabled = true
@@ -956,10 +983,22 @@ const runSynchronization = async ({ button, url, body, pending, success }) => {
   try {
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${key}`,
+      },
       body: JSON.stringify(body),
     })
     const summary = await response.json().catch(() => ({}))
+    if (response.status === 401) {
+      sessionStorage.removeItem(syncKeyStorage)
+      throw new Error(
+        'clé d’API refusée, elle sera redemandée au prochain essai.'
+      )
+    }
+    if (response.status === 429) {
+      throw new Error('trop de synchronisations récentes, réessayez plus tard.')
+    }
     if (!response.ok) {
       throw new Error(summary.error ?? `L'API a répondu ${response.status}.`)
     }

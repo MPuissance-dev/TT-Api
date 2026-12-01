@@ -247,23 +247,33 @@ par progression avec `sort=seasonPoints` / `sort=pendingPoints`.
 
 ## Synchronisation FFTT
 
+Les routes de synchronisation sont protegees par une cle d'API
+(`FFTT_SYNC_API_KEY`) a passer dans l'en-tete `Authorization: Bearer`. Tant que
+cette variable n'est pas definie, elles repondent 503 ; une cle absente ou
+fausse donne 401. Elles sont aussi limitees a 10 appels par 15 minutes et par
+IP (tentatives refusees comprises), au-dela de quoi elles repondent 429.
+
 ```bash
 curl -X POST http://localhost:3000/api/fftt/synchronization \
   -H 'content-type: application/json' \
+  -H "authorization: Bearer $FFTT_SYNC_API_KEY" \
   -d '{"clubNumber": "44123456"}'
 ```
 
 Depuis l'interface web, le bouton **Synchroniser FFTT** de l'en-tete lance la
 meme requete avec les valeurs par defaut, affiche un loader pendant
 l'operation puis le resume, et recharge la page courante. La case **Tout
-re-telecharger** envoie `force: true`.
+re-telecharger** envoie `force: true`. Au premier clic, l'interface demande la
+cle d'API et la garde dans le `sessionStorage` de l'onglet ; une cle refusee est
+oubliee et redemandee au clic suivant.
 
 Une seule rencontre peut aussi etre resynchronisee, par exemple quand sa feuille
 de match vient d'etre publiee ou corrigee (bouton **Resynchroniser cette
 rencontre** sur la page d'une rencontre) :
 
 ```bash
-curl -X POST http://localhost:3000/api/fftt/encounters/<id>/synchronization
+curl -X POST http://localhost:3000/api/fftt/encounters/<id>/synchronization \
+  -H "authorization: Bearer $FFTT_SYNC_API_KEY"
 ```
 
 Seules la liste des rencontres de sa poule, sa feuille de match et les effectifs
@@ -310,6 +320,17 @@ Par defaut la synchronisation est incrementale :
 | `FFTT_ATTEMPTS` | Nombre de tentatives par requete, la premiere comprise (defaut 5) |
 | `FFTT_MIN_REQUEST_INTERVAL_MS` | Delai minimum entre deux requetes FFTT (defaut 200) |
 | `FFTT_RATE_LIMIT_COOLDOWN_MS` | Pause appliquee sur un HTTP 429 sans `Retry-After` (defaut 15000) |
+| `FFTT_SYNC_API_KEY` | Cle d'API exigee par les routes de synchronisation ; sans elle, ces routes sont desactivees (503). Generer par exemple avec `openssl rand -hex 32` |
+| `CORS_ORIGINS` | Origines autorisees a appeler l'API depuis un autre site, separees par des virgules (ex. `https://club.example`). Par defaut aucune : l'interface web, servie par l'API, n'en a pas besoin |
+
+### Securite HTTP
+
+- En-tetes de securite poses par `@fastify/helmet`, dont une CSP limitee a
+  l'origine de l'API (styles inline, polices et images `data:`/`blob:`
+  autorises pour l'interface et l'export des affiches).
+- Limite globale de 300 requetes par minute et par IP (`@fastify/rate-limit`).
+  Derriere un reverse proxy, toutes les requetes partagent l'IP du proxy :
+  il faudra alors activer `trustProxy` dans Fastify.
 
 ### Mise a jour incrementale
 

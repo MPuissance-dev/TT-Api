@@ -2,6 +2,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Fastify, { type FastifyError } from 'fastify'
 import env from '@fastify/env'
+import cors from '@fastify/cors'
+import helmet from '@fastify/helmet'
+import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import { createEncountersRouter } from './modules/encounters/router.js'
 import { createTeamsRouter } from './modules/teams/router.js'
@@ -50,6 +53,12 @@ const schema = {
     GRAPHICS_CLUB_NAME: {
       type: 'string',
     },
+    FFTT_SYNC_API_KEY: {
+      type: 'string',
+    },
+    CORS_ORIGINS: {
+      type: 'string',
+    },
   },
 }
 
@@ -67,6 +76,8 @@ declare module 'fastify' {
       FFTT_MIN_REQUEST_INTERVAL_MS?: string
       FFTT_RATE_LIMIT_COOLDOWN_MS?: string
       GRAPHICS_CLUB_NAME?: string
+      FFTT_SYNC_API_KEY?: string
+      CORS_ORIGINS?: string
     }
   }
 }
@@ -117,6 +128,15 @@ export const createServer = async ({
       return reply.status(400).send({ error: error.message })
     }
 
+    // Plugins report client errors (bad JSON, rate limit, ...) with their own 4xx status.
+    if (
+      error.statusCode !== undefined &&
+      error.statusCode >= 400 &&
+      error.statusCode < 500
+    ) {
+      return reply.status(error.statusCode).send({ error: error.message })
+    }
+
     request.log.error(
       {
         err: error,
@@ -127,6 +147,36 @@ export const createServer = async ({
     )
 
     reply.status(500).send({ error: 'Internal server error' })
+  })
+
+  await fastify.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        // Pages and posters carry inline styles; posters embed their fonts as data URLs.
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'font-src': ["'self'", 'data:'],
+        // Poster rasterisation reads the rendered page back through data: and blob: URLs.
+        'img-src': ["'self'", 'data:', 'blob:'],
+        'connect-src': ["'self'", 'data:', 'blob:'],
+        'worker-src': ["'self'", 'blob:'],
+        // The API may be served over plain HTTP on a local network.
+        'upgrade-insecure-requests': null,
+      },
+    },
+  })
+
+  // The web interface is same-origin: other origins are only let in when listed.
+  const corsOrigins = (fastify.config.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== '')
+  await fastify.register(cors, {
+    origin: corsOrigins.length > 0 ? corsOrigins : false,
+  })
+
+  await fastify.register(rateLimit, {
+    max: 300,
+    timeWindow: '1 minute',
   })
 
   const positiveNumber = (value: string | undefined): number | undefined => {
@@ -165,6 +215,7 @@ export const createServer = async ({
       highlightedClubName: fastify.config.GRAPHICS_CLUB_NAME,
     },
     followedClubNumber: fastify.config.FFTT_CLUB_NUMBER,
+    synchronizationApiKey: fastify.config.FFTT_SYNC_API_KEY,
   }
 
   await fastify.register(createEncountersRouter(configuredServices), {
