@@ -1,0 +1,23 @@
+{
+  // Type-checks the browser script (web/) without strict mode, like a `// @ts-check` header.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "strict": false,
+    "noEmit": true,
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": [],
+    "skipLibCheck": true,
+    "paths": {
+      // Served by the API from node_modules/modern-screenshot/dist.
+      "/vendor/modern-screenshot/index.mjs": [
+        "./node_modules/modern-screenshot/dist/index.d.mts"
+      ]
+    }
+  },
+  "include": ["web/**/*.js"]
+}

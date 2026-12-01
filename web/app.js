@@ -1,3 +1,5 @@
+// @ts-check
+
 const app = document.querySelector('#app')
 
 const categoryLabels = {
@@ -146,7 +148,7 @@ const renderHome = () => {
 
   app.querySelector('form').addEventListener('submit', (event) => {
     event.preventDefault()
-    const form = new FormData(event.target)
+    const form = new FormData(/** @type {HTMLFormElement} */ (event.target))
     location.hash = `#/calendar?${query(Object.fromEntries(form))}`
   })
 }
@@ -705,13 +707,21 @@ const renderPoster = async (params) => {
     <div class="poster-frame"><iframe title="Aperçu de l'affiche" src="${escape(previewUrl)}"></iframe></div>`
 
   const form = app.querySelector('form')
-  const frame = app.querySelector('.poster-frame')
+  const frame = /** @type {HTMLElement} */ (app.querySelector('.poster-frame'))
   const iframe = frame.querySelector('iframe')
-  const download = app.querySelector('[data-download]')
-  const errorBox = app.querySelector('[data-poster-error]')
-  const caption = app.querySelector('[data-caption]')
+  const download = /** @type {HTMLButtonElement} */ (
+    app.querySelector('[data-download]')
+  )
+  const errorBox = /** @type {HTMLElement} */ (
+    app.querySelector('[data-poster-error]')
+  )
+  const caption = /** @type {HTMLTextAreaElement | null} */ (
+    app.querySelector('[data-caption]')
+  )
   const captionStatus = app.querySelector('[data-caption-status]')
-  const copyCaption = app.querySelector('[data-copy-caption]')
+  const copyCaption = /** @type {HTMLButtonElement} */ (
+    app.querySelector('[data-copy-caption]')
+  )
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -888,12 +898,15 @@ const renderRanking = async (params) => {
     }`
 
   app.querySelector('.ranking-sort').addEventListener('change', (event) => {
-    location.hash = `#/ranking?${query({ sort: event.target.value })}`
+    location.hash = `#/ranking?${query({
+      sort: /** @type {HTMLInputElement} */ (event.target).value,
+    })}`
   })
 }
 
 /* ---------- Router ---------- */
 
+/** @type {[RegExp, (match: RegExpMatchArray, params: URLSearchParams) => void | Promise<void>][]} */
 const routes = [
   [/^\/?$/, () => renderHome()],
   [/^\/calendar$/, (_, params) => renderCalendar(params)],
@@ -908,7 +921,10 @@ const route = async () => {
   const [path, search = ''] = location.hash.replace(/^#/, '').split('?')
   const params = new URLSearchParams(search)
   const match = routes
-    .map(([pattern, render]) => [path.match(pattern), render])
+    .map(
+      ([pattern, render]) =>
+        /** @type {const} */ ([path.match(pattern), render])
+    )
     .find(([found]) => found !== null)
 
   window.scrollTo(0, 0)
@@ -931,9 +947,15 @@ route()
 
 /* ---------- FFTT synchronization ---------- */
 
-const syncButton = document.querySelector('[data-sync]')
-const syncForce = document.querySelector('[data-sync-force]')
-const syncStatus = document.querySelector('[data-sync-status]')
+const syncButton = /** @type {HTMLButtonElement} */ (
+  document.querySelector('[data-sync]')
+)
+const syncForce = /** @type {HTMLInputElement} */ (
+  document.querySelector('[data-sync-force]')
+)
+const syncStatus = /** @type {HTMLElement} */ (
+  document.querySelector('[data-sync-status]')
+)
 
 const showSyncStatus = (html, kind) => {
   syncStatus.className = `sync-status ${kind}`

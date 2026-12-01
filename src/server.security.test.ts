@@ -11,7 +11,11 @@ const baseConfig = {
 const withKey = { ...baseConfig, FFTT_SYNC_API_KEY: 'sync-secret' }
 
 test('the FFTT synchronization routes stay closed while no key is configured', async (t) => {
-  const app = await createServer({ logger: false, config: baseConfig })
+  // Explicitly empty so a key from the local .env cannot leak in.
+  const app = await createServer({
+    logger: false,
+    config: { ...baseConfig, FFTT_SYNC_API_KEY: '' },
+  })
   t.after(async () => app.close())
 
   for (const url of [

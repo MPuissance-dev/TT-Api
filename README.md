@@ -10,9 +10,14 @@ npx npm-check-updates -u && npm install
 ### Typage et lint
 
 ```bash
-npm run typecheck   # TypeScript 7
-npm run lint        # ESLint
+npm run typecheck     # TypeScript 7 : src/ (strict) puis web/ (tsconfig.web.json)
+npm run lint          # ESLint sur src/ et web/
+npm run format:check  # Prettier en verification (npm run prettier pour corriger)
 ```
+
+L'interface `web/app.js` reste en JavaScript : elle est verifiee via JSDoc
+(`// @ts-check`) avec `tsconfig.web.json`, en mode non strict. Ce fichier est a
+la racine pour ne pas etre servi par `@fastify/static`.
 
 Le projet utilise **TypeScript 7 et TypeScript 6 cote a cote**, comme le
 recommande l'annonce de TypeScript 7. La raison est que ni `typescript-eslint`

@@ -5,8 +5,8 @@
   "main": "app.ts",
   "scripts": {
     "start": "tsx src/app.ts",
-    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
-    "lint": "eslint src/",
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit && node node_modules/typescript7/bin/tsc -p tsconfig.web.json",
+    "lint": "eslint src/ web/",
     "test": "tsx --test --test-concurrency=1 'src/**/*.test.ts'",
     "test:http:db": "npm run db:test:setup && DATABASE_URL=$(bash ./scripts/postgres-local.sh test-url --raw) npm test",
     "db:test:setup": "bash ./scripts/postgres-local.sh test-up && DATABASE_URL=$(bash ./scripts/postgres-local.sh test-url --raw) npm run db:migrate",
@@ -22,7 +22,8 @@
     "db:local:reset": "bash ./scripts/postgres-local.sh reset",
     "db:local:destroy": "bash ./scripts/postgres-local.sh destroy",
     "db:local:setup": "bash ./scripts/postgres-local.sh up && DATABASE_URL=$(bash ./scripts/postgres-local.sh url --raw) npm run db:migrate && DATABASE_URL=$(bash ./scripts/postgres-local.sh url --raw) npm run db:seed",
-    "prettier": "npx prettier --write src/"
+    "prettier": "prettier --write src/ web/",
+    "format:check": "prettier --check src/ web/"
   },
   "type": "module",
   "author": "Benjamin FRANCHETEAU",

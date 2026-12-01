@@ -6,14 +6,7 @@ import {
   mapWithConcurrency,
 } from './concurrency.js'
 
-const deferred = () => {
-  let resolve: () => void = () => {}
-  const promise = new Promise<void>((settle) => {
-    resolve = settle
-  })
-
-  return { promise, resolve }
-}
+const deferred = () => Promise.withResolvers<void>()
 
 test('the results keep the order of the input', async () => {
   const results = await mapWithConcurrency(

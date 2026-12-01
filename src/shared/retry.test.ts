@@ -35,7 +35,7 @@ test('a transient failure is retried until it succeeds', async () => {
       attempts: 3,
       baseDelayMs: 1,
       isRetryable: alwaysRetryable,
-      sleep: async () => {},
+      sleep: () => Promise.resolve(),
     }
   )
 
@@ -78,7 +78,7 @@ test('a permanent failure is raised without being retried', async () => {
           attempts: 5,
           baseDelayMs: 1,
           isRetryable: () => false,
-          sleep: async () => {},
+          sleep: () => Promise.resolve(),
         }
       ),
     /unauthorized/
