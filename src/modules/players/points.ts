@@ -1,3 +1,5 @@
+import type { DivisionCategory } from '../divisions/division.js'
+
 /**
  * FFTT points scale for a single game. A win is "normal" against a player with
  * fewer points and "abnormal" (a perf) against one with more; a loss is normal
@@ -68,6 +70,18 @@ const pointsScale: readonly PointsScaleRow[] = [
 
 /** Coefficient of the adult team championship, the only competition handled so far. */
 export const defaultPointsCoefficient = 1
+
+/** Coefficient of the team championships, by category (FFTT rules). */
+const championshipCoefficients: Partial<Record<DivisionCategory, number>> = {
+  youth: 0.5,
+  veteran: 0.75,
+}
+
+export const championshipCoefficientOf = (
+  category: DivisionCategory | undefined
+): number =>
+  (category === undefined ? undefined : championshipCoefficients[category]) ??
+  defaultPointsCoefficient
 
 /**
  * Points a player wins (positive) or loses (negative) on a single game, from

@@ -390,6 +390,8 @@ export interface components {
             /** @description Joueur, avec ses points virtuels */
             player: components["schemas"]["Player"];
             licenseNumber: string | null;
+            /** @description Points officiels du début de saison */
+            initialPoints: number;
             /** @description Points du dernier classement mensuel officiel */
             monthlyPoints: number;
             /** @description Points mensuels plus la valeur des parties pas encore validées */
@@ -889,8 +891,8 @@ export interface operations {
     getClubRanking: {
         parameters: {
             query?: {
-                /** @description Ordre du classement : points virtuels (par défaut), progression sur la saison ou progression depuis le dernier classement mensuel */
-                sort?: "virtualPoints" | "seasonPoints" | "pendingPoints";
+                /** @description Ordre du classement : points virtuels (par défaut), progression sur la saison, progression depuis le dernier classement mensuel ou points de début de saison */
+                sort?: "virtualPoints" | "seasonPoints" | "pendingPoints" | "initialPoints";
             };
             header?: never;
             path?: never;

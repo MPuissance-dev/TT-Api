@@ -20,7 +20,12 @@ export const createPlayersRouter = (
             properties: {
               sort: {
                 type: 'string',
-                enum: ['virtualPoints', 'seasonPoints', 'pendingPoints'],
+                enum: [
+                  'virtualPoints',
+                  'seasonPoints',
+                  'pendingPoints',
+                  'initialPoints',
+                ],
               },
             },
           },

@@ -12,6 +12,7 @@ import {
   seasons,
 } from '../../db/schemas/index.js'
 import { seasonNameFromDate, seasonStartYear } from '../seasons/season.js'
+import { todayInFrance } from './virtual-points.js'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -317,7 +318,12 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
 
   await get.database
     .update(players)
-    .set({ monthlyPoints: 500, licenseNumber: '1', gamesSyncedAt: syncedAt })
+    .set({
+      monthlyPoints: 500,
+      initialPoints: 505,
+      licenseNumber: '1',
+      gamesSyncedAt: syncedAt,
+    })
     .where(eq(players.id, alice.id))
   await get.database
     .update(players)
@@ -334,7 +340,7 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
   })
   await get.database.insert(player_games).values([
     // A perf 300 points above, not validated yet: worth 22 points.
-    gameOf(alice.id, `${startYear}-09-27`),
+    gameOf(alice.id, todayInFrance()),
     {
       ...gameOf(alice.id, `${startYear}-09-20`),
       validated: true,
@@ -346,7 +352,7 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
       validated: true,
       points_result: 40,
     },
-    { ...gameOf(bob.id, `${startYear}-09-27`), forfeit: true },
+    { ...gameOf(bob.id, todayInFrance()), forfeit: true },
   ])
 
   const response = await get('/api/players/ranking')
@@ -360,6 +366,7 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
       rank: 1,
       player: { id: alice.id, fullName: alice.fullName, points: 522 },
       licenseNumber: '1',
+      initialPoints: 505,
       monthlyPoints: 500,
       virtualPoints: 522,
       pendingPoints: 22,
@@ -371,6 +378,8 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
       rank: 2,
       player: { id: bob.id, fullName: bob.fullName, points: 520 },
       licenseNumber: '2',
+      // No official value: the monthly points less the validated games.
+      initialPoints: 520,
       monthlyPoints: 520,
       virtualPoints: 520,
       pendingPoints: 0,
@@ -384,6 +393,14 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
   assert.deepEqual(
     byPending.body.players.map((entry: { rank: number }) => entry.rank),
     [1, 2]
+  )
+
+  const byInitial = await get('/api/players/ranking?sort=initialPoints')
+  assert.deepEqual(
+    byInitial.body.players.map(
+      (entry: { player: { id: string } }) => entry.player.id
+    ),
+    [bob.id, alice.id]
   )
 
   const invalid = await get('/api/players/ranking?sort=unknown')
@@ -515,7 +532,6 @@ test('GET /api/players/criterium groups the Critérium fédéral games of the cl
 
 test('GET /api/graphics/monthly-progression-poster/preview shows the players who won points this month', async (t) => {
   const get = await setUp(t)
-  const startYear = seasonStartYear(seasonNameFromDate())
   const syncedAt = new Date()
 
   for (const [player, monthlyPoints] of [
@@ -530,7 +546,7 @@ test('GET /api/graphics/monthly-progression-poster/preview shows the players who
   await get.database.insert(player_games).values([
     {
       player_id: alice.id,
-      played_on: `${startYear}-09-27`,
+      played_on: todayInFrance(),
       opponent_name: 'ADVERSAIRE Test',
       opponent_points: 800,
       won: true,
@@ -538,7 +554,7 @@ test('GET /api/graphics/monthly-progression-poster/preview shows the players who
     },
     {
       player_id: bob.id,
-      played_on: `${startYear}-09-27`,
+      played_on: todayInFrance(),
       opponent_name: 'ADVERSAIRE Test',
       opponent_points: 400,
       won: false,
@@ -567,7 +583,6 @@ test('GET /api/graphics/monthly-progression-poster/preview shows the players who
 
 test('GET /api/graphics/season-progression-poster/preview ranks season gains', async (t) => {
   const get = await setUp(t)
-  const startYear = seasonStartYear(seasonNameFromDate())
   const syncedAt = new Date()
 
   for (const [player, monthlyPoints] of [
@@ -583,7 +598,7 @@ test('GET /api/graphics/season-progression-poster/preview ranks season gains', a
   await get.database.insert(player_games).values([
     {
       player_id: alice.id,
-      played_on: `${startYear}-09-27`,
+      played_on: todayInFrance(),
       opponent_name: 'ADVERSAIRE Test',
       opponent_points: 800,
       won: true,
@@ -591,7 +606,7 @@ test('GET /api/graphics/season-progression-poster/preview ranks season gains', a
     },
     {
       player_id: bob.id,
-      played_on: `${startYear}-09-27`,
+      played_on: todayInFrance(),
       opponent_name: 'ADVERSAIRE Test',
       opponent_points: 400,
       won: false,

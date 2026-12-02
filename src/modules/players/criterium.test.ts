@@ -4,6 +4,7 @@ import {
   buildCriteriumTours,
   compareCriteriumDivisions,
   criteriumDivisionName,
+  coefficientOf,
   fallbackCoefficientOf,
   groupTours,
   isCriteriumFederal,
@@ -168,4 +169,15 @@ test('the players of a tour are sorted by échelon then by place', () => {
       { name: 'Denis Roux', division: null, rank: null },
     ]
   )
+})
+
+test('a veterans championship is worth 0.75 whatever SPID says', () => {
+  assert.equal(coefficientOf('FED_Championnat de France Vétérans', 1), 0.75)
+  assert.equal(coefficientOf('D44-CHAMPIONNAT VETERANS'), 0.75)
+  assert.equal(
+    coefficientOf('FED_Championnat de France par Equipes Masculin', 1),
+    1
+  )
+  assert.equal(coefficientOf('FED_Championnat par Equipes Jeunes', 0.5), 0.5)
+  assert.equal(coefficientOf('FED_Critérium Fédéral'), 1.5)
 })

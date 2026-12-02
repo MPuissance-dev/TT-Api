@@ -1,4 +1,5 @@
-import { pointsForGame } from '../players/points.js'
+import type { DivisionCategory } from '../divisions/division.js'
+import { championshipCoefficientOf, pointsForGame } from '../players/points.js'
 
 /**
  * A "perf" is a single won against an opponent with more points. The bigger
@@ -32,6 +33,9 @@ export interface PerformanceEncounter {
   readonly played_at: Date
   readonly homeTeam: PerformanceTeam
   readonly awayTeam: PerformanceTeam
+  readonly pool?: {
+    readonly division: { readonly category?: DivisionCategory }
+  }
   /** Points printed on the result sheet, the ones the FFTT computes the game points from. */
   readonly lineup: readonly {
     readonly player_id: string
@@ -104,7 +108,12 @@ const performancesOf = <E extends PerformanceEncounter>(
         playerPoints,
         opponentPoints,
         pointsDifference: opponentPoints - playerPoints,
-        pointsWon: pointsForGame(playerPoints, opponentPoints, true),
+        pointsWon: pointsForGame(
+          playerPoints,
+          opponentPoints,
+          true,
+          championshipCoefficientOf(encounter.pool?.division.category)
+        ),
         setDetails: game.set_details,
       },
     ]

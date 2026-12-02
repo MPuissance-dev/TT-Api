@@ -152,13 +152,14 @@ test('a federation-listed game without published points stays pending in virtual
       coefficient: record.coefficient ?? 1,
       validated: record.validated,
       pointsResult: record.points_result ?? null,
-    }))
+    })),
+    '2026-10-04'
   )
 
   assert.deepEqual(result, {
-    virtualPoints: 1409,
-    pendingPoints: 14,
-    seasonPoints: 14,
+    virtualPoints: 1410,
+    pendingPoints: 15,
+    seasonPoints: 15,
     pendingGames: 2,
     playedGames: 2,
   })
@@ -264,17 +265,21 @@ test('a pending game is valued from the monthly points of a known opponent', () 
     ]
   )
   assert.equal(
-    computeVirtualPoints(1400, [
-      {
-        playedOn: '2026-11-08',
-        opponentPoints: records[1]?.opponent_points ?? null,
-        won: false,
-        forfeit: false,
-        coefficient: 1,
-        validated: false,
-        pointsResult: null,
-      },
-    ]).pendingPoints,
+    computeVirtualPoints(
+      1400,
+      [
+        {
+          playedOn: '2026-11-08',
+          opponentPoints: records[1]?.opponent_points ?? null,
+          won: false,
+          forfeit: false,
+          coefficient: 1,
+          validated: false,
+          pointsResult: null,
+        },
+      ],
+      '2026-11-08'
+    ).pendingPoints,
     -2
   )
 })

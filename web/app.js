@@ -1088,20 +1088,44 @@ const renderPoster = async (params) => {
   }
 }
 
-const rankingSorts = [
-  ['virtualPoints', 'Points virtuels'],
-  ['seasonPoints', 'Progression saison'],
-  ['pendingPoints', 'Progression du mois'],
-]
+const rankBadge = (rank) =>
+  `<span class="rank-badge${rank <= 3 ? ` podium-${rank}` : ''}">${rank}</span>`
 
-const signedPoints = (points) =>
-  `<span class="${points > 0 ? 'won' : points < 0 ? 'lost' : 'muted'}">${
+const rankMove = (move) =>
+  move === 0 || Number.isNaN(move)
+    ? ''
+    : `<span class="rank-move ${move > 0 ? 'up' : 'down'}" title="${
+        move > 0 ? 'Gagne' : 'Perd'
+      } ${Math.abs(move)} place${Math.abs(move) > 1 ? 's' : ''} depuis le début de saison">${
+        move > 0 ? '▲' : '▼'
+      }${Math.abs(move)}</span>`
+
+const deltaPill = (points) =>
+  `<span class="delta-pill ${points > 0 ? 'up' : points < 0 ? 'down' : ''}">${
     points > 0 ? '+' : ''
   }${escape(points.toLocaleString('fr-FR'))}</span>`
 
-const renderRanking = async (params) => {
-  const sort = params.get('sort') ?? 'virtualPoints'
-  const ranking = await api(`/api/players/ranking?${query({ sort })}`)
+/** Place of each player on the points of the start of the season, ties sharing it. */
+const initialRanksOf = (players) => {
+  const sorted = [...players].sort(
+    (left, right) => right.initialPoints - left.initialPoints
+  )
+  const ranks = new Map()
+  sorted.forEach((entry, index) => {
+    const previous = sorted[index - 1]
+    ranks.set(
+      entry.player.id,
+      previous?.initialPoints === entry.initialPoints
+        ? ranks.get(previous.player.id)
+        : index + 1
+    )
+  })
+  return ranks
+}
+
+const renderRanking = async () => {
+  const ranking = await api('/api/players/ranking')
+  const initialRanks = initialRanksOf(ranking.players)
   const context = { season: ranking.season, phase: currentPhase() }
   const syncedAt =
     ranking.syncedAt === null
@@ -1121,37 +1145,30 @@ const renderRanking = async (params) => {
       <a href="#/poster?${query({ kind: 'monthly-progression' })}">Affiche du top 5 des progressions du mois</a>
       · <a href="#/poster?${query({ kind: 'season-progression' })}">Affiche du top 5 des progressions de la saison</a>
     </p>
-    <form class="ranking-sort">
-      ${rankingSorts
-        .map(
-          ([value, label]) =>
-            `<label><input type="radio" name="sort" value="${value}" ${
-              value === sort ? 'checked' : ''
-            } /> ${label}</label>`
-        )
-        .join('')}
-    </form>
     ${
       ranking.players.length === 0
         ? '<p class="card muted">Aucun joueur : lance une synchronisation FFTT pour télécharger les parties.</p>'
-        : `<table>
-            <thead><tr><th>#</th><th>Joueur</th><th class="num">Mensuels</th>
-              <th class="num">Virtuels</th><th class="num">Mois</th><th class="num">Saison</th>
+        : `<table class="ranking">
+            <thead><tr><th>#</th><th>Joueur</th>
+              <th class="num secondary">Début saison</th><th class="num secondary">Mensuels</th>
+              <th class="num virtual">Virtuels</th><th class="num">Saison</th>
               <th class="num">Parties</th></tr></thead>
             <tbody>${ranking.players
               .map(
                 (entry) => `
-                  <tr>
-                    <td>${entry.rank}</td>
-                    <td>${playerLink(entry.player, context)}</td>
-                    <td class="num">${escape(entry.monthlyPoints.toLocaleString('fr-FR'))}</td>
-                    <td class="num"><strong>${escape(entry.virtualPoints.toLocaleString('fr-FR'))}</strong></td>
-                    <td class="num">${signedPoints(entry.pendingPoints)}</td>
-                    <td class="num">${signedPoints(entry.seasonPoints)}</td>
+                  <tr data-href="#/player/${escape(entry.player.id)}?${query(context)}">
+                    <td class="rank">${rankBadge(entry.rank)}${rankMove(initialRanks.get(entry.player.id) - entry.rank)}</td>
+                    <td class="name">${playerLink(entry.player, context)}</td>
+                    <td class="num secondary">${escape(entry.initialPoints.toLocaleString('fr-FR'))}</td>
+                    <td class="num secondary">${escape(entry.monthlyPoints.toLocaleString('fr-FR'))}</td>
+                    <td class="num virtual">${escape(entry.virtualPoints.toLocaleString('fr-FR'))}</td>
+                    <td class="num">${deltaPill(entry.seasonPoints)}</td>
                     <td class="num">${entry.playedGames}${
                       entry.pendingGames === 0
                         ? ''
-                        : ` <span class="muted" title="Parties pas encore validées">(${entry.pendingGames} en attente)</span>`
+                        : ` <span class="pending" title="${entry.pendingGames} partie${
+                            entry.pendingGames > 1 ? 's' : ''
+                          } pas encore validée${entry.pendingGames > 1 ? 's' : ''}">${entry.pendingGames} ⏳</span>`
                     }</td>
                   </tr>`
               )
@@ -1159,11 +1176,14 @@ const renderRanking = async (params) => {
           </table>`
     }`
 
-  app.querySelector('.ranking-sort').addEventListener('change', (event) => {
-    location.hash = `#/ranking?${query({
-      sort: /** @type {HTMLInputElement} */ (event.target).value,
-    })}`
-  })
+  // The whole row leads to the player, the name staying a real link.
+  for (const row of app.querySelectorAll('table.ranking tr[data-href]')) {
+    row.addEventListener('click', (event) => {
+      if (!(/** @type {HTMLElement} */ (event.target).closest('a'))) {
+        location.hash = /** @type {HTMLElement} */ (row).dataset.href ?? ''
+      }
+    })
+  }
 }
 
 const formatTourDates = ({ start, end }) =>
@@ -1290,7 +1310,7 @@ const routes = [
   [/^\/team\/([^/]+)$/, ([, id], params) => renderTeam(id, params)],
   [/^\/player\/([^/]+)$/, ([, id], params) => renderPlayer(id, params)],
   [/^\/poster$/, (_, params) => renderPoster(params)],
-  [/^\/ranking$/, (_, params) => renderRanking(params)],
+  [/^\/ranking$/, () => renderRanking()],
   [/^\/criterium$/, (_, params) => renderCriterium(params)],
 ]
 

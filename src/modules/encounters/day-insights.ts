@@ -1,4 +1,5 @@
-import { pointsForGame } from '../players/points.js'
+import type { DivisionCategory } from '../divisions/division.js'
+import { championshipCoefficientOf, pointsForGame } from '../players/points.js'
 
 interface InsightPlayer {
   readonly id: string
@@ -18,7 +19,11 @@ export interface DayInsightEncounter {
   readonly played_at: Date
   readonly pool: {
     readonly name: string
-    readonly division: { readonly name: string; readonly phase: number }
+    readonly division: {
+      readonly name: string
+      readonly phase: number
+      readonly category?: DivisionCategory
+    }
   }
   readonly homeTeam: InsightTeam
   readonly awayTeam: InsightTeam
@@ -172,7 +177,12 @@ export const buildChampionshipDayInsights = (
         matchesPlayed: 0,
         matchesWon: 0,
       }
-      gain.pointsWon += pointsForGame(playerPoints, opponentPoints, won)
+      gain.pointsWon += pointsForGame(
+        playerPoints,
+        opponentPoints,
+        won,
+        championshipCoefficientOf(encounter.pool.division.category)
+      )
       gain.matchesPlayed += 1
       gain.matchesWon += won ? 1 : 0
       pointsRecords.set(player.id, gain)

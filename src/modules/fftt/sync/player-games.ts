@@ -1,7 +1,7 @@
 import type { PlayerGameInsert } from '../../../db/schemas/index.js'
 import { nameKey } from '../../../shared/text.js'
 import { seasonStartYear } from '../../seasons/season.js'
-import { fallbackCoefficientOf } from '../../players/criterium.js'
+import { coefficientOf } from '../../players/criterium.js'
 import { parseFfttDate } from '../mappers.js'
 import type {
   FfttLicense,
@@ -116,10 +116,11 @@ export const mergePlayerGames = (
       opponent_points: parseOpponentPoints(spid?.opponentRanking) ?? null,
       won: game.result === 'V',
       forfeit: (spid?.isForfeit ?? false) || isAbsent(opponentName),
-      coefficient:
-        game.eventCoefficient ??
-        spid?.eventCoefficient ??
-        fallbackCoefficientOf(spid?.eventLabel),
+      coefficient: coefficientOf(
+        spid?.eventLabel,
+        game.eventCoefficient,
+        spid?.eventCoefficient
+      ),
       event_label: spid?.eventLabel ?? null,
       validated,
       points_result: validated ? (game.resultPoints ?? null) : null,
@@ -140,8 +141,7 @@ export const mergePlayerGames = (
       opponent_points: parseOpponentPoints(game.opponentRanking) ?? null,
       won: game.victory === 'V',
       forfeit: game.isForfeit || isAbsent(game.opponentName),
-      coefficient:
-        game.eventCoefficient ?? fallbackCoefficientOf(game.eventLabel),
+      coefficient: coefficientOf(game.eventLabel, game.eventCoefficient),
       event_label: game.eventLabel ?? null,
       validated: false,
       points_result: null,

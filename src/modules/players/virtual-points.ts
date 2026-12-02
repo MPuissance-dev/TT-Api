@@ -29,56 +29,56 @@ export interface VirtualPoints {
  */
 const firstDayOfVirtualMonth = 5
 
+/** `YYYY-MM` of the monthly ranking a game played on that day belongs to. */
 const virtualMonthOf = (playedOn: string): string => {
   const [year, month, day] = playedOn.split('-').map(Number) as [
     number,
     number,
     number,
   ]
-  if (day >= firstDayOfVirtualMonth) {
-    return `${year}-${month}`
-  }
+  const [virtualYear, virtualMonth] =
+    day >= firstDayOfVirtualMonth
+      ? [year, month]
+      : month === 1
+        ? [year - 1, 12]
+        : [year, month - 1]
 
-  return month === 1 ? `${year - 1}-12` : `${year}-${month - 1}`
+  return `${virtualYear}-${String(virtualMonth).padStart(2, '0')}`
 }
 
+/** Today in France, as `YYYY-MM-DD`. */
+export const todayInFrance = (): string =>
+  new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+
 /**
- * The value of a game is computed from the official monthly points of the
- * player when it is played. The monthly ranking lags behind, so a game not
- * validated yet is valued from the monthly points, raised by the games of the
- * previous virtual months that the next ranking will take into account.
+ * Like the FFTT app, only the games of the current virtual month are added to
+ * the monthly points, each valued from them. A game of an earlier month still
+ * not validated is left to the monthly ranking that will take it into account.
  */
 export const computeVirtualPoints = (
   monthlyPoints: number,
-  games: readonly VirtualPointsGame[]
+  games: readonly VirtualPointsGame[],
+  on: string = todayInFrance()
 ): VirtualPoints => {
+  const currentMonth = virtualMonthOf(on)
   const played = games.filter((game) => !game.forfeit)
-  const pending = played
-    .filter((game) => !game.validated)
-    .sort((left, right) => left.playedOn.localeCompare(right.playedOn))
+  const pending = played.filter(
+    (game) => !game.validated && virtualMonthOf(game.playedOn) >= currentMonth
+  )
 
-  let pendingPoints = 0
-  let referencePoints = monthlyPoints
-  let currentMonth: string | undefined
-
-  for (const game of pending) {
-    const month = virtualMonthOf(game.playedOn)
-    if (currentMonth !== undefined && month !== currentMonth) {
-      referencePoints = monthlyPoints + pendingPoints
-    }
-    currentMonth = month
-
-    if (game.opponentPoints === null) {
-      continue
-    }
-
-    pendingPoints += pointsForGame(
-      referencePoints,
-      game.opponentPoints,
-      game.won,
-      game.coefficient
-    )
-  }
+  const pendingPoints = pending.reduce(
+    (total, game) =>
+      game.opponentPoints === null
+        ? total
+        : total +
+          pointsForGame(
+            monthlyPoints,
+            game.opponentPoints,
+            game.won,
+            game.coefficient
+          ),
+    0
+  )
 
   const validatedPoints = played
     .filter((game) => game.validated)

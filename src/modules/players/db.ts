@@ -163,6 +163,7 @@ export const buildFindClubRanking =
         firstName: players.firstName,
         lastName: players.lastName,
         licenseNumber: players.licenseNumber,
+        initialPoints: players.initialPoints,
         monthlyPoints: players.monthlyPoints,
         gamesSyncedAt: players.gamesSyncedAt,
       })

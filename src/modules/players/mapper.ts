@@ -2,7 +2,7 @@ import type { components } from '../../types/api.js'
 import type { PlayerDetailsCriteria, PlayerDetailsResult } from './db.js'
 import { mapEncounterSummary, mapTeamSummary } from '../encounters/mapper.js'
 import { invertSetDetails } from '../../shared/set-details.js'
-import { pointsForGame } from './points.js'
+import { championshipCoefficientOf, pointsForGame } from './points.js'
 
 type Schemas = components['schemas']
 type EncounterRow = PlayerDetailsResult['encounters'][number]
@@ -68,7 +68,8 @@ const gamePoints = (
   opponents: PlayerRow[],
   playerId: string,
   sheetPoints: SheetPoints,
-  result: Schemas['PlayerGame']['result']
+  result: Schemas['PlayerGame']['result'],
+  coefficient: number
 ) => {
   const [opponent] = opponents
   if (match.type !== 'single' || opponent === undefined) {
@@ -82,7 +83,7 @@ const gamePoints = (
     pointsDelta:
       result === null || points === undefined || opponentPoints === null
         ? null
-        : pointsForGame(points, opponentPoints, result === 'WON'),
+        : pointsForGame(points, opponentPoints, result === 'WON', coefficient),
   }
 }
 
@@ -90,7 +91,8 @@ const mapGame = (
   match: MatchRow,
   side: Side,
   playerId: string,
-  sheetPoints: SheetPoints
+  sheetPoints: SheetPoints,
+  coefficient: number
 ): Schemas['PlayerGame'] => {
   const opponentSide: Side = side === 'home' ? 'away' : 'home'
   const [scoreFor, scoreAgainst] =
@@ -117,7 +119,7 @@ const mapGame = (
       match.set_details === null || side === 'home'
         ? match.set_details
         : invertSetDetails(match.set_details),
-    ...gamePoints(match, opponents, playerId, sheetPoints, result),
+    ...gamePoints(match, opponents, playerId, sheetPoints, result, coefficient),
   }
 }
 
@@ -157,9 +159,12 @@ export const mapPlayerDetails = (
       side === 'home' ? encounter.homeTeam : encounter.awayTeam
     )
     const sheetPoints = sheetPointsOf(encounter)
+    const coefficient = championshipCoefficientOf(
+      encounter.pool.division.category
+    )
     const games = encounter.matches
       .filter((match) => sideOf(match, player.id) === side)
-      .map((match) => mapGame(match, side, player.id, sheetPoints))
+      .map((match) => mapGame(match, side, player.id, sheetPoints, coefficient))
     const pointsDelta = sumPointsDelta(games)
     record.pointsDelta += pointsDelta
 

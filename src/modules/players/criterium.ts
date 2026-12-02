@@ -28,10 +28,34 @@ export const isCriteriumFederal = (eventLabel: string | null | undefined) =>
   eventLabel !== undefined &&
   normalize(eventLabel).includes('criterium federal')
 
+/** Points coefficient of the veterans championships. */
+export const veteransCoefficient = 0.75
+
+/** `D44-CHAMPIONNAT VETERANS`, `FED_Championnat de France Vétérans`… */
+export const isVeteransChampionship = (
+  eventLabel: string | null | undefined
+) => {
+  const label = normalize(eventLabel ?? '')
+  return label.includes('championnat') && label.includes('veteran')
+}
+
 /** Coefficient to fall back on when SPID does not give the event one. */
 export const fallbackCoefficientOf = (
   eventLabel: string | null | undefined
 ): number => (isCriteriumFederal(eventLabel) ? criteriumCoefficient : 1)
+
+/**
+ * SPID sometimes values a veterans championship at 1: the rule of the
+ * federation wins over it.
+ */
+export const coefficientOf = (
+  eventLabel: string | null | undefined,
+  ...given: (number | undefined)[]
+): number =>
+  isVeteransChampionship(eventLabel)
+    ? veteransCoefficient
+    : (given.find((value) => value !== undefined) ??
+      fallbackCoefficientOf(eventLabel))
 
 const daysBetween = (from: string, to: string): number =>
   (Date.parse(to) - Date.parse(from)) / 86_400_000
