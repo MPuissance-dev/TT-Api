@@ -152,6 +152,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/players/highlights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tops et flops des joueurs du club sur la saison en cours
+         * @description Plus grosses perfs et contres, plus longues séries de victoires et de défaites, meilleures progressions et régressions, et joueurs aux plus nombreuses perfs et contres. Toutes les compétitions comptent, forfaits exclus. Une perf est une victoire contre un adversaire mieux classé, une contre une défaite contre un adversaire moins bien classé ; leur ampleur est l'écart de points entre les deux joueurs au moment de la partie. Les points du joueur sont ceux de son classement mensuel d'alors : points de début de saison plus les parties validées des mois précédents. SPID ne donnant pas l'heure des parties, l'ordre des parties d'une même journée dans les séries est arbitraire. Le club est celui de FFTT_CLUB_NUMBER.
+         */
+        get: operations["getClubHighlights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/players/{playerId}": {
         parameters: {
             query?: never;
@@ -445,6 +465,78 @@ export interface components {
             playedGames: number;
             /** @description Parties pas encore validées par la fédération */
             pendingGames: number;
+        };
+        ClubHighlights: {
+            clubNumber: string;
+            clubName: string | null;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /**
+             * Format: date-time
+             * @description Dernière synchronisation des parties individuelles. null si elles ne l'ont jamais été
+             */
+            syncedAt: string | null;
+            /** @description Plus grosses perfs, du plus grand écart de points au plus petit */
+            perfs: components["schemas"]["HighlightGame"][];
+            /** @description Plus grosses contres, du plus grand écart de points au plus petit */
+            contres: components["schemas"]["HighlightGame"][];
+            /** @description Plus longues séries de victoires, une par joueur */
+            winStreaks: components["schemas"]["HighlightStreak"][];
+            /** @description Plus longues séries de défaites, une par joueur */
+            lossStreaks: components["schemas"]["HighlightStreak"][];
+            /** @description Joueurs ayant gagné le plus de points sur la saison */
+            progressions: components["schemas"]["ClubRankingEntry"][];
+            /** @description Joueurs ayant perdu le plus de points sur la saison */
+            regressions: components["schemas"]["ClubRankingEntry"][];
+            /** @description Joueurs ayant réalisé le plus de perfs */
+            mostPerfs: components["schemas"]["HighlightCount"][];
+            /** @description Joueurs ayant concédé le plus de contres */
+            mostContres: components["schemas"]["HighlightCount"][];
+        };
+        HighlightGame: {
+            /** @description Joueur du club, avec ses derniers points mensuels */
+            player: components["schemas"]["Player"];
+            /** Format: date */
+            playedOn: string;
+            /** @description Compétition, telle que nommée par SPID */
+            event: string | null;
+            opponentName: string;
+            /** @description Points de l'adversaire au moment de la partie */
+            opponentPoints: number;
+            /** @description Points mensuels du joueur au moment de la partie */
+            playerPoints: number;
+            /** @description Écart de points entre les deux joueurs, toujours positif */
+            pointsDifference: number;
+            /** @description Points gagnés ou perdus, officiels si la partie est validée, sinon estimés */
+            pointsDelta: number;
+            /** @description Si la fédération a validé la partie et publié ses points */
+            validated: boolean;
+        };
+        HighlightStreak: {
+            /** @description Joueur du club, avec ses derniers points mensuels */
+            player: components["schemas"]["Player"];
+            /** @description Nombre de parties consécutives, au moins deux */
+            length: number;
+            /**
+             * Format: date
+             * @description Jour de la première partie de la série
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Jour de la dernière partie de la série
+             */
+            to: string;
+            /** @description Si la série court toujours, la dernière partie du joueur en faisant partie */
+            ongoing: boolean;
+        };
+        HighlightCount: {
+            /** @description Joueur du club, avec ses derniers points mensuels */
+            player: components["schemas"]["Player"];
+            /** @description Nombre de perfs ou de contres */
+            count: number;
+            /** @description Parties jouées sur la saison, forfaits exclus */
+            games: number;
         };
         ClubCriterium: {
             clubNumber: string;
@@ -1017,6 +1109,33 @@ export interface operations {
                 };
             };
             /** @description Aucun club suivi n'est configuré, ou saison invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClubHighlights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tops et flops du club, chacun limité à cinq entrées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubHighlights"];
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
             400: {
                 headers: {
                     [name: string]: unknown;

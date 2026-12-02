@@ -183,12 +183,14 @@ export const buildFindClubRanking =
             .select({
               playerId: player_games.player_id,
               playedOn: player_games.played_on,
+              opponentName: player_games.opponent_name,
               opponentPoints: player_games.opponent_points,
               won: player_games.won,
               forfeit: player_games.forfeit,
               coefficient: player_games.coefficient,
               validated: player_games.validated,
               pointsResult: player_games.points_result,
+              eventLabel: player_games.event_label,
             })
             .from(player_games)
             .where(

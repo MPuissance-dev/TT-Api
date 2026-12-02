@@ -407,6 +407,76 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
   assert.equal(invalid.statusCode, 400)
 })
 
+test('GET /api/players/highlights lists the tops and flops of the club', async (t) => {
+  const get = await setUp(t)
+  const startYear = seasonStartYear(seasonNameFromDate())
+  const syncedAt = new Date('2026-10-05T08:00:00.000Z')
+
+  await get.database
+    .update(players)
+    .set({ monthlyPoints: 500, initialPoints: 500, gamesSyncedAt: syncedAt })
+    .where(eq(players.id, alice.id))
+
+  const gameOf = (playedOn: string, opponentPoints: number, won: boolean) => ({
+    player_id: alice.id,
+    played_on: playedOn,
+    opponent_name: `ADVERSAIRE ${playedOn}`,
+    opponent_points: opponentPoints,
+    won,
+    validated: true,
+    points_result: 0,
+  })
+  await get.database
+    .insert(player_games)
+    .values([
+      { ...gameOf(`${startYear}-09-10`, 800, true), points_result: 22 },
+      gameOf(`${startYear}-09-11`, 450, true),
+      { ...gameOf(`${startYear}-09-12`, 300, false), points_result: -12.5 },
+    ])
+
+  const { statusCode, body } = await get('/api/players/highlights')
+
+  assert.equal(statusCode, 200)
+  assert.equal(body.clubName, 'TT Paris')
+  assert.equal(body.syncedAt, syncedAt.toISOString())
+  assert.deepEqual(body.perfs, [
+    {
+      player: { id: alice.id, fullName: alice.fullName, points: 500 },
+      playedOn: `${startYear}-09-10`,
+      event: null,
+      opponentName: `ADVERSAIRE ${startYear}-09-10`,
+      opponentPoints: 800,
+      playerPoints: 500,
+      pointsDifference: 300,
+      pointsDelta: 22,
+      validated: true,
+    },
+  ])
+  assert.deepEqual(
+    body.contres.map(
+      (contre: { pointsDifference: number }) => contre.pointsDifference
+    ),
+    [200]
+  )
+  assert.deepEqual(body.winStreaks, [
+    {
+      player: { id: alice.id, fullName: alice.fullName, points: 500 },
+      length: 2,
+      from: `${startYear}-09-10`,
+      to: `${startYear}-09-11`,
+      ongoing: false,
+    },
+  ])
+  assert.deepEqual(body.lossStreaks, [])
+  assert.deepEqual(
+    body.progressions.map(
+      (entry: { seasonPoints: number }) => entry.seasonPoints
+    ),
+    [9.5]
+  )
+  assert.deepEqual(body.regressions, [])
+})
+
 test('GET /api/players/criterium groups the Critérium fédéral games of the club by tour', async (t) => {
   const get = await setUp(t)
   await get.database

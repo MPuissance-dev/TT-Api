@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { components, operations } from '../../types/api.js'
 import { mapPlayerDetails } from './mapper.js'
 import { buildCriteriumTours, criteriumCoefficient } from './criterium.js'
+import { buildClubHighlights } from './highlights.js'
 import {
   buildClubRanking,
   latestSync,
@@ -89,6 +90,35 @@ export const createGetClubRankingHandler = (
     }
 
     return reply.send(ranking)
+  }
+}
+
+export const createGetClubHighlightsHandler = (
+  appServices: AppServices = services
+) => {
+  return async (_request: FastifyRequest, reply: FastifyReply) => {
+    const clubNumber = appServices.followedClubNumber
+    if (clubNumber === undefined) {
+      return reply.code(400).send({
+        message: 'A followed club is required, through FFTT_CLUB_NUMBER',
+      })
+    }
+
+    // Only the games of the current season are synchronized.
+    const season = seasonNameFromDate()
+    const rows = await appServices.players.findClubRanking(
+      clubNumber,
+      `${seasonStartYear(season)}-07-01`
+    )
+
+    const highlights: components['schemas']['ClubHighlights'] = {
+      clubNumber,
+      clubName: rows.clubName,
+      season,
+      syncedAt: latestSync(rows),
+      ...buildClubHighlights(rows),
+    }
+    return reply.send(highlights)
   }
 }
 

@@ -1441,6 +1441,120 @@ const renderCriterium = async (params) => {
     <p class="muted">L'échelon et la place viennent des classements publiés par la FFTT.</p>`
 }
 
+const formatPoints = (points) => escape(points.toLocaleString('fr-FR'))
+const formatDay = (day) => formatDate(`${day}T00:00:00Z`, false)
+
+const highlightList = (entries, render) =>
+  entries.length === 0
+    ? '<p class="muted">Rien pour l’instant.</p>'
+    : `<ol class="highlight-list">${entries
+        .map(
+          (entry, index) => `
+            <li>
+              ${rankBadge(index + 1)}
+              <div class="highlight-what">${render(entry)}</div>
+            </li>`
+        )
+        .join('')}</ol>`
+
+const renderHighlights = async () => {
+  const highlights = await api('/api/players/highlights')
+  const context = { season: highlights.season, phase: currentPhase() }
+  const player = (entry) =>
+    `<strong>${playerLink(entry.player, context)}</strong>`
+  const value = (text, tone = '') =>
+    `<span class="highlight-value ${tone}">${text}</span>`
+
+  const game = (entry) => `
+    <div>${player(entry)}
+      <span class="muted">(${formatPoints(entry.playerPoints)} pts)</span>
+      ${entry.pointsDelta < 0 ? 'battu par' : 'bat'} ${escape(entry.opponentName)}
+      <span class="muted">(${formatPoints(entry.opponentPoints)} pts)</span></div>
+    <div class="muted">${escape(formatDay(entry.playedOn))}${
+      entry.event === null ? '' : ` · ${escape(entry.event)}`
+    } · ${deltaPill(entry.pointsDelta)}${entry.validated ? '' : ' ⏳'}</div>
+    ${value(`${formatPoints(entry.pointsDifference)} pts d’écart`, entry.pointsDelta < 0 ? 'down' : 'up')}`
+
+  const streak = (tone, label) => (entry) => `
+    <div>${player(entry)}${entry.ongoing ? ' <span class="badge">en cours</span>' : ''}</div>
+    <div class="muted">${
+      entry.from === entry.to
+        ? `le ${escape(formatDay(entry.from))}`
+        : `du ${escape(formatDay(entry.from))} au ${escape(formatDay(entry.to))}`
+    }</div>
+    ${value(`${entry.length} ${label}${entry.length > 1 ? 's' : ''}`, tone)}`
+
+  const progression = (entry) => `
+    <div>${player(entry)}</div>
+    <div class="muted">${formatPoints(entry.initialPoints)} → ${formatPoints(entry.virtualPoints)} pts</div>
+    ${value(deltaPill(entry.seasonPoints))}`
+
+  const count = (tone, label) => (entry) => `
+    <div>${player(entry)}</div>
+    <div class="muted">sur ${entry.games} partie${entry.games > 1 ? 's' : ''}</div>
+    ${value(`${entry.count} ${label}${entry.count > 1 ? 's' : ''}`, tone)}`
+
+  const pairs = [
+    [
+      ['🚀 Plus grosses perfs', highlights.perfs, game],
+      ['💥 Plus grosses contres', highlights.contres, game],
+    ],
+    [
+      [
+        '🔥 Plus longues séries de victoires',
+        highlights.winStreaks,
+        streak('up', 'victoire'),
+      ],
+      [
+        '🧊 Plus longues séries de défaites',
+        highlights.lossStreaks,
+        streak('down', 'défaite'),
+      ],
+    ],
+    [
+      ['📈 Meilleures progressions', highlights.progressions, progression],
+      ['📉 Plus fortes baisses', highlights.regressions, progression],
+    ],
+    [
+      ['⭐ Le plus de perfs', highlights.mostPerfs, count('up', 'perf')],
+      [
+        '😬 Le plus de contres',
+        highlights.mostContres,
+        count('down', 'contre'),
+      ],
+    ],
+  ]
+
+  const syncedAt =
+    highlights.syncedAt === null
+      ? 'parties jamais synchronisées'
+      : `parties synchronisées le ${new Date(
+          highlights.syncedAt
+        ).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}`
+
+  app.innerHTML = `
+    <h1>Tops &amp; flops</h1>
+    <p class="muted">${escape(highlights.clubName ?? highlights.clubNumber)} · Saison ${escape(highlights.season)}
+      · ${escape(syncedAt)}</p>
+    <p class="muted">Toutes compétitions confondues, forfaits exclus. L’écart se mesure avec les points
+      mensuels du joueur au moment de la partie ; ⏳ marque une partie pas encore validée, aux points estimés.</p>
+    <div class="highlights-head"><h2>Top</h2><h2>Flop</h2></div>
+    ${pairs
+      .map(
+        (pair) => `
+          <div class="highlights-pair">${pair
+            .map(
+              ([title, entries, render], index) => `
+                <section class="card highlight-card ${index === 0 ? 'top' : 'flop'}">
+                  <h3>${title}</h3>
+                  ${highlightList(entries, render)}
+                </section>`
+            )
+            .join('')}</div>`
+      )
+      .join('')}`
+}
+
 /* ---------- Router ---------- */
 
 /** @type {[RegExp, (match: RegExpMatchArray, params: URLSearchParams) => void | Promise<void>][]} */
@@ -1453,6 +1567,7 @@ const routes = [
   [/^\/poster$/, (_, params) => renderPoster(params)],
   [/^\/ranking$/, () => renderRanking()],
   [/^\/criterium$/, (_, params) => renderCriterium(params)],
+  [/^\/highlights$/, () => renderHighlights()],
 ]
 
 const route = async () => {

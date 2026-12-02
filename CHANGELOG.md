@@ -4,6 +4,14 @@ Les changements notables du projet sont listés ici. Le format suit
 [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet suit le
 [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- Tops & flops du club : plus grosses perfs et contres, plus longues séries de
+  victoires et de défaites, progressions, baisses et nombre de perfs et contres
+  de la saison (route `GET /api/players/highlights`).
+
 ## [1.1.0] - 2026-12-02
 
 ### Ajouté

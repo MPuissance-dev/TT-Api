@@ -1034,3 +1034,88 @@ table.ranking tbody tr:hover td.virtual {
   height: 100%;
   background: var(--won);
 }
+
+/* Tops & flops */
+.highlights-head,
+.highlights-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.highlights-head h2 {
+  margin-top: 1rem;
+}
+
+.highlight-card {
+  border-top: 4px solid var(--won);
+}
+
+.highlight-card.flop {
+  border-top-color: var(--lost);
+}
+
+.highlight-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.highlight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.highlight-list li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.5rem 0;
+}
+
+.highlight-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.highlight-what {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.75rem;
+}
+
+.highlight-what > div {
+  grid-column: 1;
+}
+
+.highlight-what > div:nth-of-type(2) {
+  font-size: 0.85rem;
+}
+
+.highlight-value {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.highlight-value.up {
+  color: var(--won);
+}
+
+.highlight-value.down {
+  color: var(--lost);
+}
+
+@media (max-width: 760px) {
+  .highlights-head {
+    display: none;
+  }
+
+  .highlights-pair {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

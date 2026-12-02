@@ -30,7 +30,7 @@ export interface VirtualPoints {
 const firstDayOfVirtualMonth = 5
 
 /** `YYYY-MM` of the monthly ranking a game played on that day belongs to. */
-const virtualMonthOf = (playedOn: string): string => {
+export const virtualMonthOf = (playedOn: string): string => {
   const [year, month, day] = playedOn.split('-').map(Number) as [
     number,
     number,

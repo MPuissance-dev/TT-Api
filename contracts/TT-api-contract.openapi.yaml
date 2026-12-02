@@ -273,6 +273,34 @@ paths:
         '400':
           description: Aucun club suivi n'est configuré, ou saison invalide
 
+  /api/players/highlights:
+    get:
+      tags:
+        - Players
+      summary: Tops et flops des joueurs du club sur la saison en cours
+      description: >-
+        Plus grosses perfs et contres, plus longues séries de victoires et de
+        défaites, meilleures progressions et régressions, et joueurs aux plus
+        nombreuses perfs et contres. Toutes les compétitions comptent, forfaits
+        exclus. Une perf est une victoire contre un adversaire mieux classé, une
+        contre une défaite contre un adversaire moins bien classé ; leur
+        ampleur est l'écart de points entre les deux joueurs au moment de la
+        partie. Les points du joueur sont ceux de son classement mensuel
+        d'alors : points de début de saison plus les parties validées des mois
+        précédents. SPID ne donnant pas l'heure des parties, l'ordre des
+        parties d'une même journée dans les séries est arbitraire. Le club est
+        celui de FFTT_CLUB_NUMBER.
+      operationId: getClubHighlights
+      responses:
+        '200':
+          description: Tops et flops du club, chacun limité à cinq entrées
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubHighlights'
+        '400':
+          description: Aucun club suivi n'est configuré
+
   /api/players/{playerId}:
     get:
       tags:
@@ -915,6 +943,157 @@ components:
         pendingGames:
           description: Parties pas encore validées par la fédération
           type: number
+
+    ClubHighlights:
+      type: object
+      required:
+        [
+          clubNumber,
+          clubName,
+          season,
+          syncedAt,
+          perfs,
+          contres,
+          winStreaks,
+          lossStreaks,
+          progressions,
+          regressions,
+          mostPerfs,
+          mostContres,
+        ]
+      properties:
+        clubNumber:
+          type: string
+        clubName:
+          type: string
+          nullable: true
+        season:
+          description: Saison au format 2025/2026
+          type: string
+        syncedAt:
+          description: Dernière synchronisation des parties individuelles. null si elles ne l'ont jamais été
+          type: string
+          format: date-time
+          nullable: true
+        perfs:
+          description: Plus grosses perfs, du plus grand écart de points au plus petit
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightGame'
+        contres:
+          description: Plus grosses contres, du plus grand écart de points au plus petit
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightGame'
+        winStreaks:
+          description: Plus longues séries de victoires, une par joueur
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightStreak'
+        lossStreaks:
+          description: Plus longues séries de défaites, une par joueur
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightStreak'
+        progressions:
+          description: Joueurs ayant gagné le plus de points sur la saison
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubRankingEntry'
+        regressions:
+          description: Joueurs ayant perdu le plus de points sur la saison
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubRankingEntry'
+        mostPerfs:
+          description: Joueurs ayant réalisé le plus de perfs
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightCount'
+        mostContres:
+          description: Joueurs ayant concédé le plus de contres
+          type: array
+          items:
+            $ref: '#/components/schemas/HighlightCount'
+
+    HighlightGame:
+      type: object
+      required:
+        [
+          player,
+          playedOn,
+          event,
+          opponentName,
+          opponentPoints,
+          playerPoints,
+          pointsDifference,
+          pointsDelta,
+          validated,
+        ]
+      properties:
+        player:
+          description: Joueur du club, avec ses derniers points mensuels
+          $ref: '#/components/schemas/Player'
+        playedOn:
+          type: string
+          format: date
+        event:
+          description: Compétition, telle que nommée par SPID
+          type: string
+          nullable: true
+        opponentName:
+          type: string
+        opponentPoints:
+          description: Points de l'adversaire au moment de la partie
+          type: number
+        playerPoints:
+          description: Points mensuels du joueur au moment de la partie
+          type: number
+        pointsDifference:
+          description: Écart de points entre les deux joueurs, toujours positif
+          type: number
+        pointsDelta:
+          description: Points gagnés ou perdus, officiels si la partie est validée, sinon estimés
+          type: number
+        validated:
+          description: Si la fédération a validé la partie et publié ses points
+          type: boolean
+
+    HighlightStreak:
+      type: object
+      required: [player, length, from, to, ongoing]
+      properties:
+        player:
+          description: Joueur du club, avec ses derniers points mensuels
+          $ref: '#/components/schemas/Player'
+        length:
+          description: Nombre de parties consécutives, au moins deux
+          type: integer
+        from:
+          description: Jour de la première partie de la série
+          type: string
+          format: date
+        to:
+          description: Jour de la dernière partie de la série
+          type: string
+          format: date
+        ongoing:
+          description: Si la série court toujours, la dernière partie du joueur en faisant partie
+          type: boolean
+
+    HighlightCount:
+      type: object
+      required: [player, count, games]
+      properties:
+        player:
+          description: Joueur du club, avec ses derniers points mensuels
+          $ref: '#/components/schemas/Player'
+        count:
+          description: Nombre de perfs ou de contres
+          type: integer
+        games:
+          description: Parties jouées sur la saison, forfaits exclus
+          type: integer
 
     ClubCriterium:
       type: object

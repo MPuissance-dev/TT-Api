@@ -8,7 +8,7 @@ export type ClubRankingSort =
 type ClubRankingEntry = components['schemas']['ClubRankingEntry']
 
 /** FFTT points go down to a quarter of a point once weighted by a coefficient. */
-const roundPoints = (points: number): number =>
+export const roundPoints = (points: number): number =>
   Math.round(points * 100) / 100 + 0
 
 export const buildClubRanking = (
