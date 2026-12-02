@@ -39,6 +39,21 @@ export const isVeteransChampionship = (
   return label.includes('championnat') && label.includes('veteran')
 }
 
+/**
+ * Team championships, already shown from their match sheets:
+ * `FED_Championnat de France par Equipes Masculin`, `D44-CHAMPIONNAT VETERANS`…
+ * A `Championnat de France` without teams, like `FED_Championnat de France
+ * Vétérans`, is played alone.
+ */
+export const isTeamChampionship = (eventLabel: string | null | undefined) => {
+  const label = normalize(eventLabel ?? '')
+  return (
+    label.includes('championnat') &&
+    !label.includes('individuel') &&
+    (label.includes('equipe') || !label.includes('de france'))
+  )
+}
+
 /** Coefficient to fall back on when SPID does not give the event one. */
 export const fallbackCoefficientOf = (
   eventLabel: string | null | undefined

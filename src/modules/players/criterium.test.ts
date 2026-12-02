@@ -8,6 +8,7 @@ import {
   fallbackCoefficientOf,
   groupTours,
   isCriteriumFederal,
+  isTeamChampionship,
   type CriteriumGameRow,
 } from './criterium.js'
 
@@ -180,4 +181,25 @@ test('a veterans championship is worth 0.75 whatever SPID says', () => {
   )
   assert.equal(coefficientOf('FED_Championnat par Equipes Jeunes', 0.5), 0.5)
   assert.equal(coefficientOf('FED_Critérium Fédéral'), 1.5)
+})
+
+test('an individual championship is not a team championship', () => {
+  for (const label of [
+    'FED_Championnat de France par Equipes Masculin',
+    'FED_Championnat par Equipes Jeunes',
+    'FED_Championnat par Equipes Corporatif',
+    'D44-CHAMPIONNAT VETERANS',
+    'Championnat Loisir',
+  ]) {
+    assert.equal(isTeamChampionship(label), true, label)
+  }
+  for (const label of [
+    'FED_Championnat de France Vétérans',
+    'D44-Championnats individuels',
+    'FED_Critérium Fédéral',
+    'TOP DEPARTEMENTAL 44',
+    null,
+  ]) {
+    assert.equal(isTeamChampionship(label), false, String(label))
+  }
 })

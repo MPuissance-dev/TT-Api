@@ -12,6 +12,12 @@ Les changements notables du projet sont listés ici. Le format suit
   victoires et de défaites, progressions, baisses et nombre de perfs et contres
   de la saison (route `GET /api/players/highlights`).
 
+### Corrigé
+
+- Page joueur : les championnats individuels, comme le Championnat de France
+  Vétérans, apparaissent dans l’onglet « Autres » au lieu d’être confondus avec
+  le championnat par équipes.
+
 ## [1.1.0] - 2026-12-02
 
 ### Ajouté

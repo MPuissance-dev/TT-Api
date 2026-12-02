@@ -3,6 +3,7 @@ import type { PlayerDetailsCriteria, PlayerDetailsResult } from './db.js'
 import { mapEncounterSummary, mapTeamSummary } from '../encounters/mapper.js'
 import { invertSetDetails } from '../../shared/set-details.js'
 import { championshipCoefficientOf, pointsForGame } from './points.js'
+import { isTeamChampionship } from './criterium.js'
 
 type Schemas = components['schemas']
 type EncounterRow = PlayerDetailsResult['encounters'][number]
@@ -122,9 +123,6 @@ const mapGame = (
     ...gamePoints(match, opponents, playerId, sheetPoints, result, coefficient),
   }
 }
-
-const isTeamChampionship = (eventLabel: string | null): boolean =>
-  eventLabel?.toLocaleLowerCase('fr').includes('championnat') ?? false
 
 const mapOtherGame = (game: PlayerGameRow): Schemas['PlayerOtherGame'] => ({
   playedOn: game.played_on,

@@ -194,6 +194,16 @@ test('GET /api/players/:playerId includes criterium games from the season but no
     },
     {
       player_id: alice.id,
+      played_on: '2026-01-25',
+      opponent_name: 'VETERANS Opponent',
+      opponent_points: 800,
+      won: true,
+      coefficient: 0.75,
+      event_label: 'FED_Championnat de France Vétérans',
+      validated: false,
+    },
+    {
+      player_id: alice.id,
       played_on: '2026-02-01',
       opponent_name: 'FORFEIT Opponent',
       opponent_points: 600,
@@ -210,7 +220,8 @@ test('GET /api/players/:playerId includes criterium games from the season but no
   )
 
   // Every competition of the season counts, forfeits aside.
-  assert.deepEqual(body.seasonRecord, { won: 1, lost: 1 })
+  assert.deepEqual(body.seasonRecord, { won: 2, lost: 1 })
+  // The individual championships are not the team one, shown from the sheets.
   assert.deepEqual(body.otherGames, [
     {
       playedOn: '2026-01-18',
@@ -220,6 +231,15 @@ test('GET /api/players/:playerId includes criterium games from the season but no
       result: 'WON',
       forfeit: false,
       pointsDelta: 6,
+    },
+    {
+      playedOn: '2026-01-25',
+      event: 'FED_Championnat de France Vétérans',
+      opponentName: 'VETERANS Opponent',
+      opponentPoints: 800,
+      result: 'WON',
+      forfeit: false,
+      pointsDelta: null,
     },
   ])
 })
