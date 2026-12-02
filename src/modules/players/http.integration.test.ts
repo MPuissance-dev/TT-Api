@@ -115,6 +115,7 @@ test('GET /api/players/:playerId details the games of a player over a phase', as
       singles: { won: 1, lost: 0 },
       doubles: { won: 1, lost: 0 },
     },
+    seasonRecord: null,
     teams: [{ team: paris1, appearances: 1 }],
     encounters: [
       {
@@ -190,12 +191,25 @@ test('GET /api/players/:playerId includes criterium games from the season but no
       validated: true,
       points_result: 5,
     },
+    {
+      player_id: alice.id,
+      played_on: '2026-02-01',
+      opponent_name: 'FORFEIT Opponent',
+      opponent_points: 600,
+      won: true,
+      forfeit: true,
+      event_label: 'FED_Championnat de France par Equipes Masculin',
+      validated: true,
+      points_result: 0,
+    },
   ])
 
   const { body } = await get(
     `/api/players/${alice.id}?season=2025/2026&phase=2`
   )
 
+  // Every competition of the season counts, forfeits aside.
+  assert.deepEqual(body.seasonRecord, { won: 1, lost: 1 })
   assert.deepEqual(body.otherGames, [
     {
       playedOn: '2026-01-18',

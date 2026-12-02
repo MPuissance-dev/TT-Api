@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mergePlayerGames, parseOpponentPoints } from './player-games.js'
+import {
+  mergePlayerGames,
+  parseOpponentPoints,
+  withOpponentMonthlyPoints,
+} from './player-games.js'
 import { computeVirtualPoints } from '../../players/virtual-points.js'
 
 test('parseOpponentPoints reads the points behind a national rank or a class', () => {
@@ -198,4 +202,79 @@ test('an explicitly published historical zero-point result stays validated', () 
 
   assert.equal(records[0]?.validated, true)
   assert.equal(records[0]?.points_result, 0)
+})
+
+test('a pending game is valued from the monthly points of a known opponent', () => {
+  const records = withOpponentMonthlyPoints(
+    mergePlayerGames(
+      [
+        {
+          licenseNumber: '8517386',
+          result: 'V',
+          date: '18/10/2026',
+          opponentName: 'JOYAUT Raphael',
+          opponentLicenseNumber: '1',
+          resultPoints: 2,
+        },
+      ],
+      [
+        {
+          date: '18/10/2026',
+          opponentName: 'JOYAUT Raphael',
+          opponentLicenseNumber: '1',
+          opponentRanking: '1177',
+          victory: 'V',
+          isForfeit: false,
+        },
+        {
+          date: '08/11/2026',
+          opponentName: 'LEMOINE Dimitri',
+          opponentLicenseNumber: '7220305',
+          opponentRanking: '1547',
+          victory: 'D',
+          isForfeit: false,
+        },
+        {
+          date: '08/11/2026',
+          opponentName: 'INCONNU Paul',
+          opponentLicenseNumber: '2',
+          opponentRanking: '1200',
+          victory: 'V',
+          isForfeit: false,
+        },
+      ],
+      '2026/2027',
+      new Date('2026-12-02T12:00:00.000Z')
+    ),
+    new Map([
+      ['1', 1190],
+      ['7220305', 1560],
+    ])
+  )
+
+  assert.deepEqual(
+    records.map(({ opponent_name, opponent_points }) => [
+      opponent_name,
+      opponent_points,
+    ]),
+    [
+      ['JOYAUT Raphael', 1177],
+      ['LEMOINE Dimitri', 1560],
+      ['INCONNU Paul', 1200],
+    ]
+  )
+  assert.equal(
+    computeVirtualPoints(1400, [
+      {
+        playedOn: '2026-11-08',
+        opponentPoints: records[1]?.opponent_points ?? null,
+        won: false,
+        forfeit: false,
+        coefficient: 1,
+        validated: false,
+        pointsResult: null,
+      },
+    ]).pendingPoints,
+    -2
+  )
 })

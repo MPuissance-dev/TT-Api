@@ -1169,7 +1169,7 @@ components:
     PlayerDetails:
       type: object
       required:
-        [id, firstName, lastName, fullName, points, clubName, season, phase, record, teams, encounters, otherGames]
+        [id, firstName, lastName, fullName, points, clubName, season, phase, record, seasonRecord, teams, encounters, otherGames]
       properties:
         id:
           type: string
@@ -1191,6 +1191,15 @@ components:
         phase:
           type: number
           enum: [1, 2]
+        seasonRecord:
+          description: >-
+            Bilan en simple de la saison, toutes compétitions confondues
+            (championnats, critérium, tournois…), d'après les parties
+            individuelles de la FFTT, forfaits exclus. Null tant que les parties
+            du joueur ne sont pas synchronisées
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/GameRecord'
         record:
           description: Bilan de la phase, hors parties non jouées
           type: object

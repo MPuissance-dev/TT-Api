@@ -1,4 +1,4 @@
-import { and, eq, notInArray, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, notInArray, sql } from 'drizzle-orm'
 import type { Database } from '../../../db/index.js'
 import {
   clubs,
@@ -177,6 +177,29 @@ export const replacePlayerGames = async (
       .set({ gamesSyncedAt: new Date() })
       .where(eq(players.id, playerId))
   })
+}
+
+/** The latest monthly points of every known player, keyed by license number. */
+export const findMonthlyPointsByLicense = async (
+  reader: DatabaseWriter
+): Promise<Map<string, number>> => {
+  const rows = await reader
+    .select({
+      licenseNumber: players.licenseNumber,
+      monthlyPoints: players.monthlyPoints,
+    })
+    .from(players)
+    .where(
+      and(isNotNull(players.licenseNumber), isNotNull(players.monthlyPoints))
+    )
+
+  return new Map(
+    rows.flatMap(({ licenseNumber, monthlyPoints }) =>
+      licenseNumber === null || monthlyPoints === null
+        ? []
+        : [[licenseNumber, monthlyPoints] as const]
+    )
+  )
 }
 
 export const upsertPlayers = async (

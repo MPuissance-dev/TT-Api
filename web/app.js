@@ -105,7 +105,27 @@ const players = (list, context) =>
     ? '<span class="muted">—</span>'
     : list.map((player) => playerLink(player, context)).join(' / ')
 
-const backLink = '<a href="javascript:history.back()" class="back">← Retour</a>'
+/* The CSP forbids javascript: URLs: a click handler goes back, or home when the page was opened directly. */
+const backLink = '<a href="#/" class="back" data-back>← Retour</a>'
+// Each history entry remembers how deep it sits in the app, so Retour never leaves it.
+const pageDepth = () => history.state?.depth ?? 0
+history.replaceState({ depth: pageDepth() }, '')
+let lastDepth = pageDepth()
+window.addEventListener('hashchange', () => {
+  if (history.state?.depth === undefined) {
+    history.replaceState({ depth: lastDepth + 1 }, '')
+  }
+  lastDepth = pageDepth()
+})
+document.addEventListener('click', (event) => {
+  const link = /** @type {HTMLElement} */ (event.target).closest?.(
+    '[data-back]'
+  )
+  if (link && pageDepth() > 0) {
+    event.preventDefault()
+    history.back()
+  }
+})
 
 /* ---------- Pages ---------- */
 
@@ -552,158 +572,265 @@ const renderTeam = async (id, params) => {
     }`
 }
 
+/** Same rule as the API: the Critérium fédéral, whatever its prefix and accents. */
+const isCriteriumEvent = (label) =>
+  /criterium federal/i.test(
+    String(label ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  )
+
+/** `FED_Critérium Fédéral` reads `Critérium Fédéral`. */
+const eventName = (label) => String(label ?? '').replace(/^[A-Z0-9]+_/, '')
+
+const resultPill = (result, forfeit = false) =>
+  forfeit
+    ? '<span class="pill muted" title="Forfait">F</span>'
+    : result === 'WON'
+      ? '<span class="pill won" title="Victoire">V</span>'
+      : result === 'LOST'
+        ? '<span class="pill lost" title="Défaite">D</span>'
+        : '<span class="pill muted" title="Non jouée">–</span>'
+
 const renderPlayer = async (id, params) => {
   const context = {
     season: params.get('season') ?? currentSeason(),
     phase: Number(params.get('phase') ?? currentPhase()),
   }
-  const player = await api(
-    `/api/players/${encodeURIComponent(id)}?${query(context)}`
-  )
+  const [player, criterium] = await Promise.all([
+    api(`/api/players/${encodeURIComponent(id)}?${query(context)}`),
+    api(`/api/players/criterium?${query({ season: context.season })}`).catch(
+      () => null
+    ),
+  ])
   const otherPhase = context.phase === 1 ? 2 : 1
   const teamCategories = new Map(
     player.encounters.map(({ team, category }) => [team.id, category])
   )
-  const record = ({ won, lost }) =>
-    `<span class="won">${won} V</span> · <span class="lost">${lost} D</span>`
   const pointsDelta = (delta) =>
     delta === null
       ? '<span class="muted">—</span>'
       : `<span class="${delta > 0 ? 'won' : delta < 0 ? 'lost' : 'muted'}">${
           delta > 0 ? '+' : ''
         }${escape(delta.toLocaleString('fr-FR'))}</span>`
+  const record = ({ won, lost }) =>
+    `<span class="won">${won} V</span> <span class="lost">${lost} D</span>`
+
+  // Every competition of the season when the FFTT games are known, else the phase sheets.
+  const singles = player.seasonRecord ?? player.record.singles
+  const singlesScope = player.seasonRecord
+    ? 'toutes compétitions · saison'
+    : 'championnat · phase'
+  const { won, lost } = singles
+  const winRate =
+    won + lost === 0 ? null : Math.round((won / (won + lost)) * 100)
+
+  /* ---------- Championnat: one line per encounter, its games on demand ---------- */
+  const encounterRow = ({ encounter, category, pointsDelta: delta, games }) => {
+    const encounterContext = { ...context, category }
+    const singles = games.filter(({ type }) => type !== 'DOUBLE')
+    const tally = {
+      won: singles.filter(({ result }) => result === 'WON').length,
+      lost: singles.filter(({ result }) => result === 'LOST').length,
+    }
+    return `
+      <details class="row">
+        <summary>
+          <span class="row-when">${
+            encounter.championshipDayNumber
+              ? `<strong>J${escape(encounter.championshipDayNumber)}</strong> `
+              : ''
+          }<span class="muted">${escape(formatDate(encounter.played_at, false))}</span>
+            <span class="badge">${escape(categoryLabels[category])}</span></span>
+          <span class="row-what">${escape(encounter.homeTeam.name)}
+            <strong>${escape(score(encounter.homeScore, encounter.awayScore))}</strong>
+            ${escape(encounter.awayTeam.name)}</span>
+          <span class="row-result">${record(tally)}</span>
+          <span class="row-points">${pointsDelta(delta)}</span>
+        </summary>
+        <div class="row-details">
+          ${
+            games.length === 0
+              ? '<p class="muted">Parties non publiées.</p>'
+              : `<ul class="games">${games
+                  .map(
+                    (game) => `
+                      <li>
+                        ${resultPill(game.result)}
+                        <span>${
+                          game.type === 'DOUBLE'
+                            ? `<span class="muted">Double${game.partner ? ` avec ${playerLink(game.partner, context)}` : ''} contre</span> `
+                            : ''
+                        }${players(game.opponents, context)}${
+                          game.opponentPoints === null
+                            ? ''
+                            : ` <span class="muted">${escape(game.opponentPoints)} pts</span>`
+                        }</span>
+                        <span class="muted">${escape(game.setDetails ?? '')}</span>
+                        <span class="num">${game.type === 'DOUBLE' ? '' : pointsDelta(game.pointsDelta)}</span>
+                      </li>`
+                  )
+                  .join('')}</ul>`
+          }
+          <p>${encounterLink(encounter, encounterContext, 'Voir la feuille de match →')}</p>
+        </div>
+      </details>`
+  }
+
+  /* ---------- Critérium: one line per tour with its échelon and place ---------- */
+  const tours = (criterium?.tours ?? []).flatMap((tour) =>
+    tour.players
+      .filter((entry) => entry.player.id === player.id)
+      .map((entry) => ({ tour, entry }))
+  )
+  const tourRow = ({ tour, entry }) => `
+    <details class="row">
+      <summary>
+        <span class="row-when"><strong>Tour ${tour.number}</strong>
+          <span class="muted">${escape(formatTourDates(tour))}</span></span>
+        <span class="row-what">${
+          entry.division === null
+            ? '<span class="muted">Échelon non publié</span>'
+            : escape(entry.division)
+        }</span>
+        <span class="row-result">${record(entry)}</span>
+        <span class="row-points">${
+          entry.rank === null
+            ? '<span class="muted">—</span>'
+            : `<strong>${entry.rank}<sup>e</sup></strong>`
+        }</span>
+      </summary>
+      <div class="row-details">
+        <ul class="games">${entry.games
+          .map(
+            (game) => `
+              <li>
+                ${resultPill(game.result, game.forfeit)}
+                <span>${escape(game.opponentName)}${
+                  game.opponentPoints === null
+                    ? ''
+                    : ` <span class="muted">${escape(game.opponentPoints)} pts</span>`
+                }</span>
+              </li>`
+          )
+          .join('')}</ul>
+      </div>
+    </details>`
+
+  /* ---------- Autres: the remaining individual games ---------- */
+  const others = player.otherGames.filter(
+    ({ event }) => !isCriteriumEvent(event)
+  )
+  const otherRow = (game) => `
+    <div class="row">
+      <div class="summary">
+        <span class="row-when"><span class="muted">${escape(formatDate(game.playedOn, false))}</span></span>
+        <span class="row-what">${resultPill(game.result, game.forfeit)}
+          ${escape(game.opponentName)}${
+            game.opponentPoints === null
+              ? ''
+              : ` <span class="muted">${escape(game.opponentPoints)} pts</span>`
+          }</span>
+        <span class="row-result muted">${escape(eventName(game.event))}</span>
+        <span class="row-points">${pointsDelta(game.pointsDelta)}</span>
+      </div>
+    </div>`
+
+  const tabs = [
+    {
+      key: 'championship',
+      label: 'Championnat',
+      count: player.encounters.length,
+      body:
+        player.encounters.length === 0
+          ? '<p class="muted">Aucune rencontre jouée sur cette phase.</p>'
+          : player.encounters.map(encounterRow).join(''),
+    },
+    {
+      key: 'criterium',
+      label: 'Critérium',
+      count: tours.length,
+      body:
+        criterium === null
+          ? '<p class="muted">Critérium indisponible.</p>'
+          : tours.length === 0
+            ? '<p class="muted">Aucun tour de Critérium fédéral cette saison.</p>'
+            : tours.map(tourRow).join(''),
+    },
+    {
+      key: 'others',
+      label: 'Autres',
+      count: others.length,
+      body:
+        others.length === 0
+          ? '<p class="muted">Aucune partie d’autre compétition cette saison.</p>'
+          : others.map(otherRow).join(''),
+    },
+  ]
+  const selected = tabs.some(({ key }) => key === params.get('tab'))
+    ? params.get('tab')
+    : 'championship'
 
   app.innerHTML = `
     ${backLink}
-    <h1>${escape(player.fullName)}</h1>
-    <p class="muted">${escape(player.clubName)} · ${escape(player.points)} points
-      · Saison ${escape(player.season)} · Phase ${player.phase}
-      (<a href="#/player/${escape(player.id)}?${query({ ...context, phase: otherPhase })}">voir la phase ${otherPhase}</a>)</p>
+    <div class="player-header">
+      <h1>${escape(player.fullName)}</h1>
+      <p class="muted">${escape(player.clubName)} · ${escape(player.points.toLocaleString('fr-FR'))} points · Saison ${escape(player.season)}
+        · Phase ${player.phase}
+        (<a href="#/player/${escape(player.id)}?${query({ ...context, phase: otherPhase })}">phase ${otherPhase}</a>)</p>
+      ${
+        player.teams.length === 0
+          ? ''
+          : `<p class="teams">${player.teams
+              .map(
+                ({ team, appearances }) =>
+                  `<a class="badge" href="#/team/${escape(team.id)}?${query({ ...context, category: teamCategories.get(team.id) })}"
+                     title="${appearances} rencontre${appearances > 1 ? 's' : ''}">${escape(team.name)}</a>`
+              )
+              .join('')}</p>`
+      }
+    </div>
 
     <div class="card stats">
-      <div><strong>${player.record.encounters}</strong>rencontres</div>
-      <div><strong>${record(player.record.singles)}</strong>en simple</div>
-      <div><strong>${record(player.record.doubles)}</strong>en double</div>
+      <div><strong>${record(singles)}</strong>en simple <span class="muted">(${singlesScope})</span></div>
+      <div><strong>${winRate === null ? '<span class="muted">—</span>' : `${winRate} %`}</strong>de victoires</div>
       <div><strong>${pointsDelta(player.record.pointsDelta)}</strong>points sur la phase</div>
     </div>
 
-    ${
-      player.teams.length === 0
-        ? ''
-        : `<p>Équipes : ${player.teams
-            .map(
-              ({ team, appearances }) =>
-                `${teamLink(team, { ...context, category: teamCategories.get(team.id) })} <span class="muted">(${appearances})</span>`
-            )
-            .join(', ')}</p>`
-    }
+    <nav class="tabs" role="tablist">${tabs
+      .map(
+        ({ key, label, count }) => `
+          <button type="button" role="tab" data-tab="${key}"
+            aria-selected="${key === selected}">${label} <span class="muted">${count}</span></button>`
+      )
+      .join('')}</nav>
+    ${tabs
+      .map(
+        ({ key, body }) => `
+          <section class="card rows" role="tabpanel" data-panel="${key}" ${key === selected ? '' : 'hidden'}>
+            ${body}
+          </section>`
+      )
+      .join('')}`
 
-    <h2>Rencontres</h2>
-    ${
-      player.encounters.length === 0
-        ? '<p class="card muted">Aucune rencontre jouée sur cette phase.</p>'
-        : player.encounters
-            .map(
-              ({
-                encounter,
-                category,
-                points,
-                pointsDelta: encounterDelta,
-                games,
-              }) => {
-                const encounterContext = { ...context, category }
-                return `
-                <section class="card">
-                  <p class="muted" style="margin-top:0">
-                    ${encounter.championshipDayNumber ? `Journée ${encounter.championshipDayNumber} · ` : ''}
-                    ${escape(formatDate(encounter.played_at))}
-                    <span class="badge">${escape(categoryLabels[category])}</span>
-                    ${
-                      points === null
-                        ? ''
-                        : ` · ${escape(points)} pts sur la feuille · ${pointsDelta(encounterDelta)} pts`
-                    }</p>
-                  <div class="encounter">
-                    <div>${teamLink(encounter.homeTeam, encounterContext)}</div>
-                    <div class="score">${encounterLink(
-                      encounter,
-                      encounterContext,
-                      escape(score(encounter.homeScore, encounter.awayScore))
-                    )}</div>
-                    <div class="away">${teamLink(encounter.awayTeam, encounterContext)}</div>
-                  </div>
-                  ${
-                    games.length === 0
-                      ? '<p class="muted">Parties non publiées.</p>'
-                      : `<table>
-                          <thead><tr><th>Partie</th><th>Adversaire(s)</th><th>Résultat</th>
-                            <th class="num">Score</th><th>Manches</th><th class="num">Points</th></tr></thead>
-                          <tbody>${games
-                            .map(
-                              (game) => `
-                                <tr>
-                                  <td>${
-                                    game.type === 'DOUBLE'
-                                      ? `Double${game.partner ? ` avec ${playerLink(game.partner, context)}` : ''}`
-                                      : 'Simple'
-                                  }</td>
-                                  <td>${players(game.opponents, context)}${
-                                    game.opponentPoints === null
-                                      ? ''
-                                      : ` <span class="muted">(${escape(game.opponentPoints)} pts)</span>`
-                                  }</td>
-                                  <td class="${game.result === 'WON' ? 'won' : game.result === 'LOST' ? 'lost' : ''}">${
-                                    game.result === 'WON'
-                                      ? 'Victoire'
-                                      : game.result === 'LOST'
-                                        ? 'Défaite'
-                                        : '<span class="muted">Non jouée</span>'
-                                  }</td>
-                                  <td class="num">${escape(score(game.scoreFor, game.scoreAgainst))}</td>
-                                  <td class="muted">${escape(game.setDetails ?? '')}</td>
-                                  <td class="num">${game.type === 'DOUBLE' ? '' : pointsDelta(game.pointsDelta)}</td>
-                                </tr>`
-                            )
-                            .join('')}</tbody>
-                        </table>`
-                  }
-                </section>`
-              }
-            )
-            .join('')
-    }
-
-    <h2>Critérium et autres compétitions</h2>
-    <p class="muted">Parties hors championnat par équipes · Saison ${escape(player.season)}</p>
-    ${
-      player.otherGames.length === 0
-        ? '<p class="card muted">Aucune partie d’autre compétition synchronisée pour cette saison.</p>'
-        : `<table>
-            <thead><tr><th>Date</th><th>Épreuve</th><th>Adversaire</th><th>Résultat</th><th class="num">Points</th></tr></thead>
-            <tbody>${player.otherGames
-              .map(
-                (game) => `
-                  <tr>
-                    <td>${escape(formatDate(game.playedOn, false))}</td>
-                    <td>${escape(game.event)}</td>
-                    <td>${escape(game.opponentName)}${
-                      game.opponentPoints === null
-                        ? ''
-                        : ` <span class="muted">(${escape(game.opponentPoints)} pts)</span>`
-                    }</td>
-                    <td class="${game.forfeit ? 'muted' : game.result === 'WON' ? 'won' : 'lost'}">${
-                      game.forfeit
-                        ? 'Forfait'
-                        : game.result === 'WON'
-                          ? 'Victoire'
-                          : 'Défaite'
-                    }</td>
-                    <td class="num">${pointsDelta(game.pointsDelta)}</td>
-                  </tr>`
-              )
-              .join('')}</tbody>
-          </table>`
-    }`
+  /* Switching tab keeps the page: only the address remembers it, for the back button. */
+  for (const button of app.querySelectorAll('[data-tab]')) {
+    button.addEventListener('click', () => {
+      const key = /** @type {HTMLElement} */ (button).dataset.tab
+      for (const other of app.querySelectorAll('[data-tab]')) {
+        other.setAttribute('aria-selected', String(other === button))
+      }
+      for (const panel of app.querySelectorAll('[data-panel]')) {
+        ;/** @type {HTMLElement} */ (panel).hidden =
+          /** @type {HTMLElement} */ (panel).dataset.panel !== key
+      }
+      history.replaceState(
+        history.state,
+        '',
+        `#/player/${encodeURIComponent(player.id)}?${query({ ...context, tab: key })}`
+      )
+    })
+  }
 }
 
 /* Names match the formats served by the API, which owns their dimensions. */

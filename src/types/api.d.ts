@@ -620,6 +620,8 @@ export interface components {
             season: string;
             /** @enum {number} */
             phase: 1 | 2;
+            /** @description Bilan en simple de la saison, toutes compétitions confondues (championnats, critérium, tournois…), d'après les parties individuelles de la FFTT, forfaits exclus. Null tant que les parties du joueur ne sont pas synchronisées */
+            seasonRecord: components["schemas"]["GameRecord"] | null;
             /** @description Bilan de la phase, hors parties non jouées */
             record: {
                 /** @description Nombre de rencontres jouées */

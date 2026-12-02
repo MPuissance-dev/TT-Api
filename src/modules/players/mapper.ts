@@ -186,11 +186,20 @@ export const mapPlayerDetails = (
     }
   })
 
+  const seasonGames = playerGames.filter((game) => !game.forfeit)
+
   return {
     ...player,
     fullName: `${player.firstName} ${player.lastName}`,
     ...criteria,
     record,
+    seasonRecord:
+      playerGames.length === 0
+        ? null
+        : {
+            won: seasonGames.filter((game) => game.won).length,
+            lost: seasonGames.filter((game) => !game.won).length,
+          },
     teams: [...teams.values()].sort(
       (a, b) =>
         b.appearances - a.appearances || a.team.name.localeCompare(b.team.name)

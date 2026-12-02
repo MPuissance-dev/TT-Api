@@ -8,7 +8,7 @@ import type {
   FfttPlayerMatch,
   FfttPlayerResult,
 } from '../models.js'
-import { replacePlayerGames } from './repository.js'
+import { findMonthlyPointsByLicense, replacePlayerGames } from './repository.js'
 import type { ClubRoster, SynchronizationContext } from './context.js'
 
 export type PlayerGameRecord = Omit<
@@ -153,6 +153,26 @@ export const mergePlayerGames = (
   )
 }
 
+/**
+ * A game is worth points according to the monthly points of both players, but
+ * SPID gives the opponent's points of the phase. For the games still waiting
+ * for their official result, the opponent's monthly points are used when the
+ * opponent is known locally.
+ */
+export const withOpponentMonthlyPoints = (
+  records: readonly PlayerGameRecord[],
+  monthlyPointsByLicense: ReadonlyMap<string, number>
+): PlayerGameRecord[] =>
+  records.map((record) => {
+    const monthlyPoints =
+      record.validated || !record.opponent_license_number
+        ? undefined
+        : monthlyPointsByLicense.get(record.opponent_license_number)
+    return monthlyPoints === undefined
+      ? record
+      : { ...record, opponent_points: monthlyPoints }
+  })
+
 /** Only competitors play games, so promotional licenses are not looked up. */
 const playsCompetitions = (license: FfttLicense) => license.type === 'T'
 
@@ -169,6 +189,9 @@ export const synchronizePlayerGames = async (
     (license) =>
       license.clubNumber === context.clubNumber && playsCompetitions(license)
   )
+  const monthlyPointsByLicense = await findMonthlyPointsByLicense(
+    context.database
+  )
 
   await Promise.all(
     competitors.map(async (license) => {
@@ -182,10 +205,9 @@ export const synchronizePlayerGames = async (
           context.client.listValidatedGames(license.licenseNumber),
           context.client.listGames(license.licenseNumber),
         ])
-        const records = mergePlayerGames(
-          validatedGames,
-          spidGames,
-          context.seasonName
+        const records = withOpponentMonthlyPoints(
+          mergePlayerGames(validatedGames, spidGames, context.seasonName),
+          monthlyPointsByLicense
         )
         await replacePlayerGames(context.database, playerId, records)
         context.summary.playerGames += records.length
