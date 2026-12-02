@@ -285,32 +285,86 @@ const renderCalendar = async (params) => {
       .join('')
   }
 
-  const days = calendar.days.map(
-    (day) => `
-      <section class="card">
-        <h2 style="margin-top:0">Journée ${day.dayNumber}
-          <span class="muted"> · ${escape(formatWeekend(day.weekend))}</span>
-          <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'top-performances' })}">Top perfs</a>
-          <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'day-insights' })}">Faits insolites</a>
-          <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber })}">Affiche</a></h2>
-        ${renderEncounters(byDay.get(day.dayNumber) ?? [])}
-      </section>`
-  )
+  const back = `<a href="#/?${query({ season: context.season, phase: context.phase })}" class="back">← Championnats</a>`
+  const title = `${escape(categoryLabels[context.category])} · Phase ${context.phase}`
   const withoutDay = byDay.get(null) ?? []
-  if (withoutDay.length > 0) {
-    days.push(`
-      <section class="card">
-        <h2 style="margin-top:0">Autres rencontres</h2>
-        ${renderEncounters(withoutDay)}
-      </section>`)
+  const selected = params.get('day')
+
+  if (selected === null) {
+    const tile = (day, label, dates, list) => {
+      const played = list.filter(({ status }) => status === 'PLAYED').length
+      return `
+        <a class="championship card ${list.length === 0 ? 'empty' : ''}"
+           href="#/calendar?${query({ ...context, day })}">
+          <strong>${label}</strong>
+          ${dates === null ? '' : `<span class="muted">${escape(dates)}</span>`}
+          <span class="summary muted">${
+            list.length === 0
+              ? 'Aucune rencontre'
+              : `${list.length} rencontre${list.length > 1 ? 's' : ''} · ${
+                  played === list.length
+                    ? `${played > 1 ? 'toutes jouées' : 'jouée'}`
+                    : played === 0
+                      ? 'à venir'
+                      : `${played} jouée${played > 1 ? 's' : ''}`
+                }`
+          }</span>
+        </a>`
+    }
+    const tiles = [
+      ...calendar.days.map((day) =>
+        tile(
+          day.dayNumber,
+          `Journée ${day.dayNumber}`,
+          formatWeekend(day.weekend),
+          byDay.get(day.dayNumber) ?? []
+        )
+      ),
+      ...(withoutDay.length === 0
+        ? []
+        : [tile('other', 'Autres rencontres', null, withoutDay)]),
+    ]
+    app.innerHTML = `
+      ${back}
+      <h1>${title}
+        <a class="day-action" href="#/poster?${query({ ...context, kind: 'team-standings' })}">Point classements</a></h1>
+      <p class="muted">Saison ${escape(context.season)}</p>
+      ${
+        tiles.length === 0
+          ? '<p class="card muted">Aucune rencontre pour ce calendrier.</p>'
+          : `<nav class="championships">${tiles.join('')}</nav>`
+      }`
+    return
   }
 
+  const menu = `<a href="#/calendar?${query(context)}" class="back">← Journées</a>`
+  if (selected === 'other') {
+    app.innerHTML = `
+      ${menu}
+      <h1>${title} · Autres rencontres</h1>
+      <section class="card">${renderEncounters(withoutDay)}</section>`
+    return
+  }
+
+  const day = calendar.days.find(
+    ({ dayNumber }) => String(dayNumber) === selected
+  )
+  if (day === undefined) {
+    throw new Error('Élément introuvable.')
+  }
+  const list = byDay.get(day.dayNumber) ?? []
   app.innerHTML = `
-    <a href="#/?${query({ season: context.season, phase: context.phase })}" class="back">← Championnats</a>
-    <h1>${escape(categoryLabels[context.category])} · Phase ${context.phase}
-      <a class="day-action" href="#/poster?${query({ ...context, kind: 'team-standings' })}">Point classements</a></h1>
-    <p class="muted">Saison ${escape(context.season)}</p>
-    ${days.length === 0 ? '<p class="card muted">Aucune rencontre pour ce calendrier.</p>' : days.join('')}`
+    ${menu}
+    <h1>${title} · Journée ${day.dayNumber}</h1>
+    <p class="muted">${escape(formatWeekend(day.weekend))}
+      <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'top-performances' })}">Top perfs</a>
+      <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber, kind: 'day-insights' })}">Faits insolites</a>
+      <a class="day-action" href="#/poster?${query({ ...context, dayNumber: day.dayNumber })}">Affiche</a></p>
+    <section class="card">${
+      list.length === 0
+        ? '<p class="muted">Aucune rencontre ce week-end.</p>'
+        : renderEncounters(list)
+    }</section>`
 }
 
 const renderEncounter = async (id, params) => {
@@ -1028,7 +1082,7 @@ const renderCriterium = async (params) => {
 
   const division = ([name, players]) => `
     <h3>${name === null ? '<span class="muted">Échelon non publié</span>' : escape(name)}</h3>
-    <table>
+    <table class="criterium-table">
       <thead><tr><th class="num">Place</th><th>Joueur</th><th class="num">Points</th>
         <th class="num">V</th><th class="num">D</th><th>Parties</th></tr></thead>
       <tbody>${players
@@ -1046,31 +1100,57 @@ const renderCriterium = async (params) => {
         .join('')}</tbody>
     </table>`
 
-  const tour = ({ number, start, end, players }) => `
-    <section class="card">
-      <h2 style="margin-top:0">Tour ${number}
-        <span class="muted"> · ${
-          start === null ? 'à venir' : escape(formatTourDates({ start, end }))
-        }</span></h2>
-      ${
-        players.length === 0
-          ? `<p class="muted">${
-              start === null
-                ? 'Pas encore joué.'
-                : 'Aucun joueur du club sur ce tour.'
-            }</p>`
-          : byDivision(players).map(division).join('')
-      }
-    </section>`
-
-  app.innerHTML = `
-    <a href="#/?${query({ season: criterium.season })}" class="back">← Championnats</a>
-    <h1>Critérium fédéral</h1>
+  const back = `<a href="#/?${query({ season: criterium.season })}" class="back">← Championnats</a>`
+  const header = `
     <p class="muted">${escape(criterium.clubName ?? criterium.clubNumber)} · Saison ${escape(criterium.season)}
-      · coefficient ${escape(coefficient)}</p>
-    <p class="muted">Les tours sont déduits des dates des parties synchronisées depuis SPID ;
-      l'échelon et la place viennent des classements publiés par la FFTT.</p>
-    ${criterium.tours.map(tour).join('')}`
+      · coefficient ${escape(coefficient)}</p>`
+  const dates = ({ start, end }) =>
+    start === null ? 'À venir' : formatTourDates({ start, end })
+  const selected = params.get('tour')
+
+  if (selected === null) {
+    app.innerHTML = `
+      ${back}
+      <h1>Critérium fédéral</h1>
+      ${header}
+      <nav class="championships">${criterium.tours
+        .map(
+          (tour) => `
+            <a class="championship card ${tour.players.length === 0 ? 'empty' : ''}"
+               href="#/criterium?${query({ season: criterium.season, tour: tour.number })}">
+              <strong>Tour ${tour.number}</strong>
+              <span class="muted">${escape(dates(tour))}</span>
+              <span class="summary muted">${
+                tour.players.length === 0
+                  ? tour.start === null
+                    ? 'Pas encore joué'
+                    : 'Aucun joueur du club'
+                  : `${tour.players.length} joueur${tour.players.length > 1 ? 's' : ''}`
+              }</span>
+            </a>`
+        )
+        .join('')}</nav>`
+    return
+  }
+
+  const tour = criterium.tours.find(({ number }) => String(number) === selected)
+  if (tour === undefined) {
+    throw new Error('Élément introuvable.')
+  }
+  app.innerHTML = `
+    <a href="#/criterium?${query({ season: criterium.season })}" class="back">← Tours</a>
+    <h1>Critérium fédéral · Tour ${tour.number}</h1>
+    <p class="muted">${escape(dates(tour))}</p>
+    <section class="card">${
+      tour.players.length === 0
+        ? `<p class="muted">${
+            tour.start === null
+              ? 'Pas encore joué.'
+              : 'Aucun joueur du club sur ce tour.'
+          }</p>`
+        : byDivision(tour.players).map(division).join('')
+    }</section>
+    <p class="muted">L'échelon et la place viennent des classements publiés par la FFTT.</p>`
 }
 
 /* ---------- Router ---------- */

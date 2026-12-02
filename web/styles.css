@@ -468,3 +468,25 @@ button:disabled {
   margin: 0.25rem 0 0;
   padding-left: 1rem;
 }
+
+/* Every échelon has its own table: fixed widths keep their columns aligned. */
+.criterium-table {
+  table-layout: fixed;
+}
+
+.criterium-table th:nth-child(1) {
+  width: 4.5rem;
+}
+
+.criterium-table th:nth-child(3) {
+  width: 6rem;
+}
+
+.criterium-table th:nth-child(4),
+.criterium-table th:nth-child(5) {
+  width: 3rem;
+}
+
+.criterium-table th:nth-child(6) {
+  width: 9rem;
+}
