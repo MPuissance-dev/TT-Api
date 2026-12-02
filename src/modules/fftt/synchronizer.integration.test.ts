@@ -4,6 +4,7 @@ import { asc, eq } from 'drizzle-orm'
 import { createTestDatabase } from '../../db/testing/test-database.js'
 import {
   clubs,
+  criterium_results,
   divisions,
   seasons,
   encounter_lineup,
@@ -1199,4 +1200,83 @@ test('downloads the games of the club competitors to compute their virtual point
     .from(player_games)
     .where(eq(player_games.player_id, stored!.id))
   assert.equal(again.length, 2)
+})
+
+test('records the Critérium fédéral échelon and place of the club players', async () => {
+  const scenario = buildScenario()
+  const [alice] = scenario.licensesByClub![mainClubNumber]!
+  alice!.type = 'T'
+  scenario.gamesByLicense = {
+    [alice!.licenseNumber]: [
+      {
+        date: '11/10/2025',
+        opponentName: 'DURAND Bob',
+        opponentRanking: '1100',
+        victory: 'V',
+        isForfeit: false,
+        eventLabel: 'FED_Critérium Fédéral',
+      },
+    ],
+  }
+  scenario.organizations = [
+    { externalId: '1', label: 'FFTT', code: 'FEDE' },
+    { externalId: '51', label: 'DEPARTEMENT', code: 'D12' },
+    { externalId: '99', label: 'AUTRE DEPARTEMENT', code: 'D13' },
+  ]
+  const event = (externalId: string) => ({
+    externalId,
+    organizationExternalId: '1',
+    label: 'FED_Critérium Fédéral',
+    type: 'I' as const,
+    category: 'C' as const,
+  })
+  scenario.eventsByOrganization = { '1': [event('100'), event('200')] }
+  const division = (externalId: string, label: string) => ({
+    externalId,
+    organizationExternalId: '51',
+    eventExternalId: '200',
+    label,
+  })
+  scenario.divisionsByEvent = {
+    '51:200': [division('2001', 'D12_D1 SENIORS MESSIEURS (M)')],
+    '51:100': [division('1001', 'D12_D1 SENIORS MESSIEURS (M)')],
+  }
+  scenario.individualToursByDivision = {
+    '200:2001': [
+      { label: 'T2 Gr1', tableId: 'T2', date: '15/11/2026' },
+      { label: 'T1 Gr1', tableId: 'T1', date: '12/10/2026' },
+    ],
+    '100:1001': [
+      { label: 'T2 Gr1', tableId: 'T2' },
+      { label: 'T1 Gr1', tableId: 'T1', date: '12/10/2025' },
+    ],
+  }
+  scenario.individualRankingsByTable = {
+    '100:1001:T1': [
+      { rank: 1, lastName: 'DURAND', points: 1100, clubName: 'ST HERBLAIN TT' },
+      { rank: 2, lastName: 'MARTIN', points: 1250, clubName: 'MELLINET TT' },
+    ],
+  }
+
+  const { fake } = await synchronize(scenario)
+
+  // The newest event belongs to another season, and other departments are skipped.
+  assert.equal(fake.countCalls('listIndividualRankings'), 1)
+  assert.equal(fake.countCalls('listDivisions:99'), 0)
+  const results = await database
+    .select({
+      tour: criterium_results.tour,
+      playedOn: criterium_results.played_on,
+      divisionLabel: criterium_results.division_label,
+      rank: criterium_results.rank,
+    })
+    .from(criterium_results)
+  assert.deepEqual(results, [
+    {
+      tour: 1,
+      playedOn: '2025-10-12',
+      divisionLabel: 'D12_D1 SENIORS MESSIEURS (M)',
+      rank: 2,
+    },
+  ])
 })

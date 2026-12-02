@@ -116,6 +116,8 @@ const championships = [
   { category: 'leisure', icon: '🤝', description: 'Championnat loisirs' },
 ]
 
+const criteriumTourCount = 4
+
 const championshipSummary = (encounters) => {
   if (encounters.length === 0) {
     return 'Aucune rencontre'
@@ -174,6 +176,16 @@ const renderHome = (params) => {
             </a>`
         )
         .join('')}
+    </nav>
+    <h2>Compétitions individuelles</h2>
+    <nav class="championships">
+      <a class="championship card" data-criterium
+         href="#/criterium?${query({ season: context.season })}">
+        <span class="icon" aria-hidden="true">🏆</span>
+        <strong>Critérium fédéral</strong>
+        <span class="muted">${criteriumTourCount} tours · coefficient 1,5</span>
+        <span class="summary muted">Chargement…</span>
+      </a>
     </nav>`
 
   const form = /** @type {HTMLFormElement} */ (app.querySelector('form'))
@@ -200,6 +212,26 @@ const renderHome = (params) => {
         if (summary) summary.textContent = 'Indisponible'
       })
   }
+
+  const criteriumTile = app.querySelector('[data-criterium]')
+  const criteriumSummary = criteriumTile?.querySelector('.summary')
+  api(`/api/players/criterium?${query({ season: context.season })}`)
+    .then(({ tours }) => {
+      const played = tours.filter(({ players }) => players.length > 0)
+      const entrants = new Set(
+        played.flatMap(({ players }) => players.map(({ player }) => player.id))
+      )
+      if (criteriumSummary) {
+        criteriumSummary.textContent =
+          played.length === 0
+            ? 'Aucun tour joué'
+            : `${played.length}/${Math.max(criteriumTourCount, tours.length)} tours joués · ${entrants.size} joueur${entrants.size > 1 ? 's' : ''}`
+      }
+      criteriumTile?.classList.toggle('empty', played.length === 0)
+    })
+    .catch(() => {
+      if (criteriumSummary) criteriumSummary.textContent = 'Indisponible'
+    })
 }
 
 const renderCalendar = async (params) => {
@@ -953,6 +985,94 @@ const renderRanking = async (params) => {
   })
 }
 
+const formatTourDates = ({ start, end }) =>
+  start === end
+    ? formatDate(`${start}T00:00:00Z`, false)
+    : formatWeekend({ start, end })
+
+const renderCriterium = async (params) => {
+  const season = params.get('season') ?? currentSeason()
+  const criterium = await api(`/api/players/criterium?${query({ season })}`)
+  const context = { season: criterium.season, phase: currentPhase() }
+  const coefficient = criterium.coefficient.toLocaleString('fr-FR')
+
+  const games = (list) => `
+    <details>
+      <summary>${list.length} partie${list.length > 1 ? 's' : ''}</summary>
+      <ul class="criterium-games">${list
+        .map(
+          (game) => `
+            <li>
+              <span class="${game.forfeit ? 'muted' : game.result === 'WON' ? 'won' : 'lost'}">${
+                game.forfeit ? 'Forfait' : game.result === 'WON' ? 'V' : 'D'
+              }</span>
+              ${escape(game.opponentName)}${
+                game.opponentPoints === null
+                  ? ''
+                  : ` <span class="muted">(${escape(game.opponentPoints)} pts)</span>`
+              }
+            </li>`
+        )
+        .join('')}</ul>
+    </details>`
+
+  /** Players come sorted by échelon then place: keep that order per échelon. */
+  const byDivision = (players) => {
+    /** @type {Map<string | null, any[]>} */
+    const groups = new Map()
+    for (const entry of players) {
+      groups.set(entry.division, [...(groups.get(entry.division) ?? []), entry])
+    }
+    return [...groups]
+  }
+
+  const division = ([name, players]) => `
+    <h3>${name === null ? '<span class="muted">Échelon non publié</span>' : escape(name)}</h3>
+    <table>
+      <thead><tr><th class="num">Place</th><th>Joueur</th><th class="num">Points</th>
+        <th class="num">V</th><th class="num">D</th><th>Parties</th></tr></thead>
+      <tbody>${players
+        .map(
+          (entry) => `
+            <tr>
+              <td class="num">${entry.rank === null ? '<span class="muted">—</span>' : `${entry.rank}<sup>e</sup>`}</td>
+              <td>${playerLink(entry.player, context)}</td>
+              <td class="num">${escape(entry.player.points.toLocaleString('fr-FR'))}</td>
+              <td class="num">${entry.won}</td>
+              <td class="num">${entry.lost}</td>
+              <td>${games(entry.games)}</td>
+            </tr>`
+        )
+        .join('')}</tbody>
+    </table>`
+
+  const tour = ({ number, start, end, players }) => `
+    <section class="card">
+      <h2 style="margin-top:0">Tour ${number}
+        <span class="muted"> · ${
+          start === null ? 'à venir' : escape(formatTourDates({ start, end }))
+        }</span></h2>
+      ${
+        players.length === 0
+          ? `<p class="muted">${
+              start === null
+                ? 'Pas encore joué.'
+                : 'Aucun joueur du club sur ce tour.'
+            }</p>`
+          : byDivision(players).map(division).join('')
+      }
+    </section>`
+
+  app.innerHTML = `
+    <a href="#/?${query({ season: criterium.season })}" class="back">← Championnats</a>
+    <h1>Critérium fédéral</h1>
+    <p class="muted">${escape(criterium.clubName ?? criterium.clubNumber)} · Saison ${escape(criterium.season)}
+      · coefficient ${escape(coefficient)}</p>
+    <p class="muted">Les tours sont déduits des dates des parties synchronisées depuis SPID ;
+      l'échelon et la place viennent des classements publiés par la FFTT.</p>
+    ${criterium.tours.map(tour).join('')}`
+}
+
 /* ---------- Router ---------- */
 
 /** @type {[RegExp, (match: RegExpMatchArray, params: URLSearchParams) => void | Promise<void>][]} */
@@ -964,6 +1084,7 @@ const routes = [
   [/^\/player\/([^/]+)$/, ([, id], params) => renderPlayer(id, params)],
   [/^\/poster$/, (_, params) => renderPoster(params)],
   [/^\/ranking$/, (_, params) => renderRanking(params)],
+  [/^\/criterium$/, (_, params) => renderCriterium(params)],
 ]
 
 const route = async () => {

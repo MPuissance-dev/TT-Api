@@ -112,6 +112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/players/criterium": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Résultats des joueurs du club au Critérium fédéral, tour par tour
+         * @description Les parties du Critérium fédéral (coefficient 1,5) sont synchronisées depuis SPID avec les autres parties individuelles des joueurs du club. Elles sont regroupées en tours d'après leurs dates ; la saison en compte quatre, les tours pas encore joués sont renvoyés sans date ni joueur. Les points d'une partie pas encore validée sont estimés selon le barème FFTT à partir des derniers points mensuels du joueur. Le club est celui de FFTT_CLUB_NUMBER.
+         */
+        get: operations["getClubCriterium"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/players/{playerId}": {
         parameters: {
             query?: never;
@@ -382,6 +402,66 @@ export interface components {
             playedGames: number;
             /** @description Parties pas encore validées par la fédération */
             pendingGames: number;
+        };
+        ClubCriterium: {
+            clubNumber: string;
+            clubName: string | null;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @description Coefficient appliqué aux points du Critérium fédéral */
+            coefficient: number;
+            /** @description Tours de la saison, du premier au dernier ; au moins quatre */
+            tours: components["schemas"]["CriteriumTour"][];
+        };
+        CriteriumTour: {
+            /** @description Numéro du tour, à partir de 1 */
+            number: number;
+            /**
+             * Format: date
+             * @description Premier jour de partie du tour, null s'il n'est pas encore joué
+             */
+            start: string | null;
+            /**
+             * Format: date
+             * @description Dernier jour de partie du tour, null s'il n'est pas encore joué
+             */
+            end: string | null;
+            /** @description Joueurs du club ayant joué le tour, par échelon du plus haut au plus bas puis par place */
+            players: components["schemas"]["CriteriumPlayer"][];
+        };
+        CriteriumPlayer: {
+            /** @description Joueur, avec ses derniers points mensuels */
+            player: components["schemas"]["Player"];
+            /** @description Victoires sur le tour, forfaits exclus */
+            won: number;
+            /** @description Défaites sur le tour, forfaits exclus */
+            lost: number;
+            /** @description Points gagnés ou perdus sur le tour, officiels ou estimés */
+            pointsDelta: number;
+            /** @description Parties pas encore validées par la fédération */
+            pendingGames: number;
+            /**
+             * @description Échelon joué sur le tour, tel que `D1 Seniors Messieurs`, null tant que la fédération ne l'a pas publié
+             * @example R1 Juniors Garcons - 19 Ans
+             */
+            division: string | null;
+            /** @description Place finale du joueur dans son échelon, une fois publiée */
+            rank: number | null;
+            games: components["schemas"]["CriteriumGame"][];
+        };
+        CriteriumGame: {
+            /** Format: date */
+            playedOn: string;
+            opponentName: string;
+            /** @description Points de l'adversaire au moment de la partie */
+            opponentPoints: number | null;
+            /** @enum {string} */
+            result: "WON" | "LOST";
+            forfeit: boolean;
+            /** @description Si la fédération a validé la partie et publié ses points */
+            validated: boolean;
+            /** @description Points officiels si la partie est validée, sinon estimés (coefficient 1,5). null pour un forfait ou si les points de l'adversaire sont inconnus */
+            pointsDelta: number | null;
         };
         EncounterSearchRequest: {
             /** @description Journée de championnat */
@@ -826,6 +906,36 @@ export interface operations {
                 };
             };
             /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClubCriterium: {
+        parameters: {
+            query?: {
+                /** @description Saison au format 2025/2026, la saison en cours par défaut */
+                season?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tours du Critérium fédéral de la saison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubCriterium"];
+                };
+            };
+            /** @description Aucun club suivi n'est configuré, ou saison invalide */
             400: {
                 headers: {
                     [name: string]: unknown;

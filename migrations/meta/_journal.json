@@ -127,6 +127,13 @@
       "when": 1794298580413,
       "tag": "0017_curvy_nomad",
       "breakpoints": false
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796206616244,
+      "tag": "0018_criterium_results",
+      "breakpoints": false
     }
   ]
 }

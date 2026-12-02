@@ -68,6 +68,22 @@ export interface FfttDivision {
   label: string
 }
 
+/** A tour of an individual division, such as `T2 Gr1` of the Critérium fédéral. */
+export interface FfttIndividualTour {
+  label: string
+  tableId: string
+  date?: FfttDate | undefined
+}
+
+/** A player's final place in a tour of an individual division. */
+export interface FfttIndividualRanking {
+  rank: number
+  /** Last name only, as the federation gives it. */
+  lastName: string
+  points?: number | undefined
+  clubName: string
+}
+
 export interface FfttPool {
   externalId: string
   divisionExternalId: string

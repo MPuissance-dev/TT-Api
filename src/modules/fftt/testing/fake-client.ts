@@ -2,13 +2,18 @@ import type { FfttClient } from '../client.js'
 import type {
   FfttClub,
   FfttClubDetails,
+  FfttDivision,
   FfttEncounter,
   FfttEncounterDetails,
+  FfttEvent,
+  FfttIndividualRanking,
+  FfttIndividualTour,
   FfttInitialization,
   FfttLicense,
   FfttLicenseDetails,
   FfttPlayerMatch,
   FfttPlayerResult,
+  FfttOrganization,
   FfttPlayerSummary,
   FfttPool,
   FfttTeam,
@@ -31,6 +36,15 @@ export interface FfttScenario {
   validatedGamesByLicense?: Record<string, FfttPlayerMatch[]>
   /** Every SPID game, keyed by license number. */
   gamesByLicense?: Record<string, FfttPlayerResult[]>
+  organizations?: FfttOrganization[]
+  /** Keyed by organization identifier. */
+  eventsByOrganization?: Record<string, FfttEvent[]>
+  /** Keyed by `${organizationId}:${eventId}`. */
+  divisionsByEvent?: Record<string, FfttDivision[]>
+  /** Keyed by `${eventId}:${divisionId}`. */
+  individualToursByDivision?: Record<string, FfttIndividualTour[]>
+  /** Keyed by `${eventId}:${divisionId}:${tableId}`. */
+  individualRankingsByTable?: Record<string, FfttIndividualRanking[]>
 }
 
 export interface FakeFfttClient {
@@ -109,15 +123,50 @@ export const createFakeFfttClient = (
       return scenario.gamesByLicense?.[licenseNumber] ?? []
     },
 
+    async listOrganizations(type): Promise<FfttOrganization[]> {
+      record(`listOrganizations:${type}`)
+      return scenario.organizations ?? []
+    },
+
+    async listEvents(organizationId): Promise<FfttEvent[]> {
+      record(`listEvents:${organizationId}`)
+      return scenario.eventsByOrganization?.[organizationId] ?? []
+    },
+
+    async listDivisions(organizationId, eventId): Promise<FfttDivision[]> {
+      record(`listDivisions:${organizationId}:${eventId}`)
+      return scenario.divisionsByEvent?.[`${organizationId}:${eventId}`] ?? []
+    },
+
+    async listIndividualTours(
+      eventId,
+      divisionId
+    ): Promise<FfttIndividualTour[]> {
+      record(`listIndividualTours:${eventId}:${divisionId}`)
+      return (
+        scenario.individualToursByDivision?.[`${eventId}:${divisionId}`] ?? []
+      )
+    },
+
+    async listIndividualRankings(
+      eventId,
+      divisionId,
+      tableId
+    ): Promise<FfttIndividualRanking[]> {
+      record(`listIndividualRankings:${eventId}:${divisionId}:${tableId}`)
+      return (
+        scenario.individualRankingsByTable?.[
+          `${eventId}:${divisionId}:${tableId}`
+        ] ?? []
+      )
+    },
+
     listClubsByDepartment: unsupported(
       'listClubsByDepartment'
     ) as unknown as () => Promise<FfttClub[]>,
     getClubDetails: unsupported(
       'getClubDetails'
     ) as unknown as () => Promise<FfttClubDetails>,
-    listOrganizations: unsupported('listOrganizations') as never,
-    listEvents: unsupported('listEvents') as never,
-    listDivisions: unsupported('listDivisions') as never,
     listEncounters: unsupported('listEncounters') as unknown as () => Promise<
       FfttEncounter[]
     >,

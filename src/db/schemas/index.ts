@@ -1,4 +1,5 @@
 export * from './clubs.js'
+export * from './criterium_results.js'
 export * from './divisions.js'
 export * from './encounter_lineup.js'
 export * from './encounter_matches.js'

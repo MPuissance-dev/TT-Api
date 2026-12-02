@@ -9,8 +9,10 @@ import {
   type SearchEncounters,
 } from './modules/encounters/db.js'
 import {
+  findClubCriterium,
   findClubRanking,
   findPlayerDetails,
+  type FindClubCriterium,
   type FindClubRanking,
   type FindPlayerDetails,
 } from './modules/players/db.js'
@@ -41,6 +43,7 @@ export interface AppServices {
   players: {
     findPlayerDetails: FindPlayerDetails
     findClubRanking: FindClubRanking
+    findClubCriterium: FindClubCriterium
   }
   fftt: FfttClient
   ffttSynchronization: FfttSynchronizer
@@ -72,6 +75,7 @@ export const services: AppServices = {
   players: {
     findPlayerDetails,
     findClubRanking,
+    findClubCriterium,
   },
   fftt: unconfiguredClient,
   ffttSynchronization: createFfttSynchronizer(unconfiguredClient),

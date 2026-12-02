@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 import {
+  createGetClubCriteriumHandler,
   createGetClubRankingHandler,
   createGetPlayerHandler,
 } from './handler.js'
@@ -26,6 +27,22 @@ export const createPlayersRouter = (
         },
       },
       createGetClubRankingHandler(appServices)
+    )
+
+    fastify.get(
+      '/criterium',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              season: { type: 'string', pattern: String.raw`^\d{4}/\d{4}$` },
+            },
+          },
+        },
+      },
+      createGetClubCriteriumHandler(appServices)
     )
 
     fastify.get(

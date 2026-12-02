@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { components, operations } from '../../types/api.js'
 import { mapPlayerDetails } from './mapper.js'
+import { buildCriteriumTours, criteriumCoefficient } from './criterium.js'
 import {
   buildClubRanking,
   latestSync,
@@ -88,5 +89,43 @@ export const createGetClubRankingHandler = (
     }
 
     return reply.send(ranking)
+  }
+}
+
+type GetClubCriteriumRequest = FastifyRequest<{
+  Querystring: NonNullable<
+    operations['getClubCriterium']['parameters']['query']
+  >
+}>
+
+export const createGetClubCriteriumHandler = (
+  appServices: AppServices = services
+) => {
+  return async (request: GetClubCriteriumRequest, reply: FastifyReply) => {
+    const clubNumber = appServices.followedClubNumber
+    if (clubNumber === undefined) {
+      return reply.code(400).send({
+        message: 'A followed club is required, through FFTT_CLUB_NUMBER',
+      })
+    }
+
+    const season = request.query.season ?? seasonNameFromDate()
+    const startYear = seasonStartYear(season)
+    const { clubName, games, results } =
+      await appServices.players.findClubCriterium(
+        clubNumber,
+        season,
+        `${startYear}-07-01`,
+        `${startYear + 1}-07-01`
+      )
+
+    const criterium: components['schemas']['ClubCriterium'] = {
+      clubNumber,
+      clubName,
+      season,
+      coefficient: criteriumCoefficient,
+      tours: buildCriteriumTours(games, results),
+    }
+    return reply.send(criterium)
   }
 }

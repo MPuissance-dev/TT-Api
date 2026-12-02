@@ -211,6 +211,37 @@ paths:
         '400':
           description: Aucun club suivi n'est configuré
 
+  /api/players/criterium:
+    get:
+      tags:
+        - Players
+      summary: Résultats des joueurs du club au Critérium fédéral, tour par tour
+      description: >-
+        Les parties du Critérium fédéral (coefficient 1,5) sont synchronisées
+        depuis SPID avec les autres parties individuelles des joueurs du club.
+        Elles sont regroupées en tours d'après leurs dates ; la saison en compte
+        quatre, les tours pas encore joués sont renvoyés sans date ni joueur.
+        Les points d'une partie pas encore validée sont estimés selon le barème
+        FFTT à partir des derniers points mensuels du joueur. Le club est celui
+        de FFTT_CLUB_NUMBER.
+      operationId: getClubCriterium
+      parameters:
+        - name: season
+          in: query
+          description: Saison au format 2025/2026, la saison en cours par défaut
+          schema:
+            type: string
+            pattern: '^\d{4}/\d{4}$'
+      responses:
+        '200':
+          description: Tours du Critérium fédéral de la saison
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubCriterium'
+        '400':
+          description: Aucun club suivi n'est configuré, ou saison invalide
+
   /api/players/{playerId}:
     get:
       tags:
@@ -762,6 +793,109 @@ components:
         pendingGames:
           description: Parties pas encore validées par la fédération
           type: number
+
+    ClubCriterium:
+      type: object
+      required: [clubNumber, clubName, season, coefficient, tours]
+      properties:
+        clubNumber:
+          type: string
+        clubName:
+          type: string
+          nullable: true
+        season:
+          description: Saison au format 2025/2026
+          type: string
+        coefficient:
+          description: Coefficient appliqué aux points du Critérium fédéral
+          type: number
+        tours:
+          description: Tours de la saison, du premier au dernier ; au moins quatre
+          type: array
+          items:
+            $ref: '#/components/schemas/CriteriumTour'
+
+    CriteriumTour:
+      type: object
+      required: [number, start, end, players]
+      properties:
+        number:
+          description: Numéro du tour, à partir de 1
+          type: number
+        start:
+          description: Premier jour de partie du tour, null s'il n'est pas encore joué
+          type: string
+          format: date
+          nullable: true
+        end:
+          description: Dernier jour de partie du tour, null s'il n'est pas encore joué
+          type: string
+          format: date
+          nullable: true
+        players:
+          description: Joueurs du club ayant joué le tour, par échelon du plus haut au plus bas puis par place
+          type: array
+          items:
+            $ref: '#/components/schemas/CriteriumPlayer'
+
+    CriteriumPlayer:
+      type: object
+      required: [player, won, lost, pointsDelta, pendingGames, division, rank, games]
+      properties:
+        player:
+          description: Joueur, avec ses derniers points mensuels
+          $ref: '#/components/schemas/Player'
+        won:
+          description: Victoires sur le tour, forfaits exclus
+          type: number
+        lost:
+          description: Défaites sur le tour, forfaits exclus
+          type: number
+        pointsDelta:
+          description: Points gagnés ou perdus sur le tour, officiels ou estimés
+          type: number
+        pendingGames:
+          description: Parties pas encore validées par la fédération
+          type: number
+        division:
+          description: Échelon joué sur le tour, tel que `D1 Seniors Messieurs`, null tant que la fédération ne l'a pas publié
+          type: string
+          nullable: true
+          example: R1 Juniors Garcons - 19 Ans
+        rank:
+          description: Place finale du joueur dans son échelon, une fois publiée
+          type: integer
+          nullable: true
+        games:
+          type: array
+          items:
+            $ref: '#/components/schemas/CriteriumGame'
+
+    CriteriumGame:
+      type: object
+      required: [playedOn, opponentName, opponentPoints, result, forfeit, validated, pointsDelta]
+      properties:
+        playedOn:
+          type: string
+          format: date
+        opponentName:
+          type: string
+        opponentPoints:
+          description: Points de l'adversaire au moment de la partie
+          type: number
+          nullable: true
+        result:
+          type: string
+          enum: [WON, LOST]
+        forfeit:
+          type: boolean
+        validated:
+          description: Si la fédération a validé la partie et publié ses points
+          type: boolean
+        pointsDelta:
+          description: Points officiels si la partie est validée, sinon estimés (coefficient 1,5). null pour un forfait ou si les points de l'adversaire sont inconnus
+          type: number
+          nullable: true
 
     EncounterSearchRequest:
       type: object

@@ -16,6 +16,8 @@ import type {
   FfttEvent,
   FfttEventCategory,
   FfttEventType,
+  FfttIndividualRanking,
+  FfttIndividualTour,
   FfttInitialization,
   FfttLicense,
   FfttLicenseDetails,
@@ -399,6 +401,32 @@ const mapDivision = (
   eventExternalId,
   label: requiredText(node, 'libelle'),
 })
+
+const mapIndividualTour = (node: XmlNode): FfttIndividualTour => {
+  const link = requiredText(node, 'lien')
+
+  return {
+    label: requiredText(node, 'libelle'),
+    tableId: linkParameter(link, 'cx_tableau') ?? link,
+    ...(text(node, 'date') === undefined ? {} : { date: text(node, 'date') }),
+  }
+}
+
+/** `clt` holds the points, prefixed by the national rank of numbered players: `N748 - 2135`. */
+const rankingPoints = (value: string | undefined): number | undefined => {
+  const points = /(\d+)\s*$/.exec(value ?? '')?.[1]
+  return points === undefined ? undefined : Number(points)
+}
+
+const mapIndividualRanking = (node: XmlNode): FfttIndividualRanking => {
+  const points = rankingPoints(text(node, 'clt'))
+  return {
+    rank: numberValue(node, 'rang') ?? 0,
+    lastName: requiredText(node, 'nom'),
+    ...(points === undefined ? {} : { points }),
+    clubName: text(node, 'club') ?? '',
+  }
+}
 
 const mapTeam = (node: XmlNode): FfttTeam => ({
   label: requiredText(node, 'libequipe'),
@@ -811,6 +839,35 @@ export const createFfttClient = (config: FfttClientConfig) => {
           type,
         })
       ).map((node) => mapDivision(node, organizationId, eventId))
+    },
+
+    /** Tours of an individual division, each with its own ranking table. */
+    async listIndividualTours(
+      eventId: string,
+      divisionId: string
+    ): Promise<FfttIndividualTour[]> {
+      return (
+        await nodes('xml_result_indiv.php', 'tour', {
+          action: 'poule',
+          epr: eventId,
+          res_division: divisionId,
+        })
+      ).map(mapIndividualTour)
+    },
+
+    async listIndividualRankings(
+      eventId: string,
+      divisionId: string,
+      tableId: string
+    ): Promise<FfttIndividualRanking[]> {
+      return (
+        await nodes('xml_result_indiv.php', 'classement', {
+          action: 'classement',
+          epr: eventId,
+          res_division: divisionId,
+          cx_tableau: tableId,
+        })
+      ).map(mapIndividualRanking)
     },
 
     async listTeams(

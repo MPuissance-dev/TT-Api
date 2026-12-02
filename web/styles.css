@@ -463,3 +463,8 @@ button:disabled {
   border: 0;
   transform-origin: top left;
 }
+
+.criterium-games {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+}

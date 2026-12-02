@@ -5,9 +5,11 @@ import { createTestDatabase } from '../../db/testing/test-database.js'
 import { seedDatabase } from '../../db/seed.js'
 import { eq } from 'drizzle-orm'
 import {
+  criterium_results,
   encounter_lineup,
   player_games,
   players,
+  seasons,
 } from '../../db/schemas/index.js'
 import { seasonNameFromDate, seasonStartYear } from '../seasons/season.js'
 
@@ -371,6 +373,129 @@ test('GET /api/players/ranking ranks the club players on their virtual points', 
   )
 
   const invalid = await get('/api/players/ranking?sort=unknown')
+  assert.equal(invalid.statusCode, 400)
+})
+
+test('GET /api/players/criterium groups the Critérium fédéral games of the club by tour', async (t) => {
+  const get = await setUp(t)
+  await get.database
+    .update(players)
+    .set({ monthlyPoints: 500 })
+    .where(eq(players.id, alice.id))
+
+  const gameOf = (playerId: string, playedOn: string) => ({
+    player_id: playerId,
+    played_on: playedOn,
+    opponent_name: 'ADVERSAIRE Test',
+    opponent_points: 500,
+    won: true,
+    coefficient: 1.5,
+    event_label: 'FED_Critérium Fédéral',
+    validated: false,
+  })
+  await get.database.insert(player_games).values([
+    { ...gameOf(alice.id, '2026-10-10'), validated: true, points_result: 9 },
+    // A normal loss between equals, estimated with the 1.5 coefficient.
+    { ...gameOf(alice.id, '2026-10-11'), won: false },
+    { ...gameOf(bob.id, '2026-11-15'), forfeit: true },
+    // Neither the team championship nor another season count.
+    {
+      ...gameOf(alice.id, '2026-10-17'),
+      event_label: 'FED_Championnat de France par Equipes Masculin',
+      coefficient: 1,
+    },
+    gameOf(alice.id, '2026-05-16'),
+  ])
+  const [season] = await get.database
+    .insert(seasons)
+    .values({ name: '2026/2027', startYear: 2026 })
+    .onConflictDoNothing()
+    .returning()
+  await get.database.insert(criterium_results).values({
+    season_id: season!.id,
+    player_id: alice.id,
+    tour: 1,
+    played_on: '2026-10-11',
+    division_fftt_id: '1001',
+    division_label: 'D44_D1 SENIORS MESSIEURS (M)',
+    rank: 4,
+  })
+
+  const response = await get('/api/players/criterium?season=2026/2027')
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.body.clubName, 'TT Paris')
+  assert.equal(response.body.season, '2026/2027')
+  assert.equal(response.body.coefficient, 1.5)
+  assert.deepEqual(response.body.tours, [
+    {
+      number: 1,
+      start: '2026-10-10',
+      end: '2026-10-11',
+      players: [
+        {
+          player: { ...alice, points: 500 },
+          division: 'D1 Seniors Messieurs',
+          rank: 4,
+          won: 1,
+          lost: 1,
+          pointsDelta: 1.5,
+          pendingGames: 1,
+          games: [
+            {
+              playedOn: '2026-10-10',
+              opponentName: 'ADVERSAIRE Test',
+              opponentPoints: 500,
+              result: 'WON',
+              forfeit: false,
+              validated: true,
+              pointsDelta: 9,
+            },
+            {
+              playedOn: '2026-10-11',
+              opponentName: 'ADVERSAIRE Test',
+              opponentPoints: 500,
+              result: 'LOST',
+              forfeit: false,
+              validated: false,
+              pointsDelta: -7.5,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      number: 2,
+      start: '2026-11-15',
+      end: '2026-11-15',
+      players: [
+        {
+          player: bob,
+          division: null,
+          rank: null,
+          won: 0,
+          lost: 0,
+          pointsDelta: 0,
+          pendingGames: 0,
+          games: [
+            {
+              playedOn: '2026-11-15',
+              opponentName: 'ADVERSAIRE Test',
+              opponentPoints: 500,
+              result: 'WON',
+              forfeit: true,
+              validated: false,
+              pointsDelta: null,
+            },
+          ],
+        },
+      ],
+    },
+    { number: 3, start: null, end: null, players: [] },
+    { number: 4, start: null, end: null, players: [] },
+  ])
+
+  const invalid = await get('/api/players/criterium?season=2026')
   assert.equal(invalid.statusCode, 400)
 })
 

@@ -14,6 +14,7 @@ import {
   type FfttSynchronizationSummary,
 } from './sync/context.js'
 import { collectDivisions, synchronizeDivision } from './sync/divisions.js'
+import { synchronizeCriteriumResults } from './sync/criterium.js'
 import { synchronizeSingleEncounter } from './sync/encounters.js'
 import { encounterExternalId } from './mappers.js'
 import { synchronizePlayerGames } from './sync/player-games.js'
@@ -38,7 +39,8 @@ export interface FfttSynchronizationOptions {
   force?: boolean
   /**
    * Downloads the individual games of the club players, to compute their
-   * virtual points. Defaults to true; costs two FFTT requests per competitor.
+   * virtual points, and their Critérium fédéral échelons and places. Defaults
+   * to true; costs two FFTT requests per competitor.
    */
   playerGames?: boolean
 }
@@ -116,6 +118,7 @@ export const createFfttSynchronizer = (
       logger('FFTT club player games synchronized', {
         count: context.summary.playerGames,
       })
+      await synchronizeCriteriumResults(context, roster, sourceClub.name)
     }
 
     const sourceTeams = await client.listTeams(options.clubNumber)

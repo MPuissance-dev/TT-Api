@@ -574,3 +574,40 @@ test('listGames maps the SPID games, validated or not', async () => {
     },
   ])
 })
+
+test('listIndividualTours extracts the table of each Critérium tour', async () => {
+  const { result, url } = await withResponse(
+    `<liste><tour><libelle>T2 Gr1</libelle>
+      <lien>epr=18367&amp;res_division=1001&amp;cx_tableau=258555</lien><date>15/11/2026</date></tour>
+      <tour><libelle>T3 Gr1</libelle><lien>epr=18367&amp;res_division=1001&amp;cx_tableau=258556</lien>
+      <date></date></tour></liste>`,
+    (client) => client.listIndividualTours('18367', '1001')
+  )
+
+  assert.equal(url.pathname.endsWith('/xml_result_indiv.php'), true)
+  assert.equal(url.searchParams.get('action'), 'poule')
+  assert.deepEqual(result, [
+    { label: 'T2 Gr1', tableId: '258555', date: '15/11/2026' },
+    { label: 'T3 Gr1', tableId: '258556' },
+  ])
+})
+
+test('listIndividualRankings reads the points of numbered players too', async () => {
+  const { result, url } = await withResponse(
+    `<liste><classement><rang>1</rang><nom>DUPONT</nom><clt>N748 - 2135</clt>
+      <club>PARIS TT</club></classement><classement><rang>22</rang><nom>HAZART</nom>
+      <clt>859</clt><club>NANTES MELLINET (LA)</club></classement></liste>`,
+    (client) => client.listIndividualRankings('18367', '1001', '258555')
+  )
+
+  assert.equal(url.searchParams.get('cx_tableau'), '258555')
+  assert.deepEqual(result, [
+    { rank: 1, lastName: 'DUPONT', points: 2135, clubName: 'PARIS TT' },
+    {
+      rank: 22,
+      lastName: 'HAZART',
+      points: 859,
+      clubName: 'NANTES MELLINET (LA)',
+    },
+  ])
+})
