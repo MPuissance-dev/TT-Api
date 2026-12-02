@@ -216,6 +216,7 @@ const createRequestParameters = (
 ): FfttRequestParameters => {
   const password = requiredConfig('FFTT_PWD', config.password)
   const timestamp = formatTimestamp(date)
+  // MD5 is imposed by the FFTT API signature (tmc = HMAC-SHA1(md5(password), tm)); nothing is stored.
   const passwordHash = createHash('md5').update(password).digest('hex')
 
   return {

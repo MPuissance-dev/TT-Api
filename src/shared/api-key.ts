@@ -1,15 +1,32 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
-const digest = (value: string) => createHash('sha256').update(value).digest()
+/**
+ * Compares in constant time. When the lengths differ, the expected key is still
+ * compared against itself so the timing does not depend on the provided value.
+ */
+export const isValidApiKey = (expected: string, provided: string): boolean => {
+  const expectedBytes = Buffer.from(expected)
+  const providedBytes = Buffer.from(provided)
+  const sameLength = expectedBytes.length === providedBytes.length
+  const equal = timingSafeEqual(
+    expectedBytes,
+    sameLength ? providedBytes : expectedBytes
+  )
+  return sameLength && equal
+}
 
-/** Compares in constant time, hashing first so the length of the key does not leak either. */
-export const isValidApiKey = (expected: string, provided: string): boolean =>
-  timingSafeEqual(digest(expected), digest(provided))
+const BEARER_PREFIX = 'bearer '
 
 const bearerToken = (authorization: string | undefined): string | undefined => {
-  const match = /^Bearer\s+(.+)$/i.exec(authorization ?? '')
-  return match?.[1]?.trim()
+  if (authorization === undefined) return undefined
+  if (
+    authorization.slice(0, BEARER_PREFIX.length).toLowerCase() !== BEARER_PREFIX
+  ) {
+    return undefined
+  }
+  const token = authorization.slice(BEARER_PREFIX.length).trim()
+  return token === '' ? undefined : token
 }
 
 /**

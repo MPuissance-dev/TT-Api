@@ -20,6 +20,21 @@ test('only the exact key is valid', () => {
   assert.equal(isValidApiKey('secret', ''), false)
 })
 
+test('a huge whitespace-only authorization header is rejected quickly', async (t) => {
+  const app = buildApp('secret')
+  t.after(async () => app.close())
+
+  const started = performance.now()
+  const response = await app.inject({
+    method: 'GET',
+    url: '/guarded',
+    headers: { authorization: `Bearer${' '.repeat(50_000)}` },
+  })
+
+  assert.equal(response.statusCode, 401)
+  assert.ok(performance.now() - started < 1000)
+})
+
 test('a guarded route answers with the right bearer key', async (t) => {
   const app = buildApp('secret')
   t.after(async () => app.close())
