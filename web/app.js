@@ -3,7 +3,7 @@
 const app = document.querySelector('#app')
 
 const categoryLabels = {
-  senior: 'Seniors',
+  senior: 'Adultes',
   youth: 'Jeunes',
   veteran: 'Vétérans',
   leisure: 'Loisirs',
@@ -109,48 +109,97 @@ const backLink = '<a href="javascript:history.back()" class="back">← Retour</a
 
 /* ---------- Pages ---------- */
 
-const renderHome = () => {
-  const radios = (name, options, checked) =>
-    options
-      .map(
-        ([value, label]) =>
-          `<label><input type="radio" name="${name}" value="${value}" ${
-            String(value) === String(checked) ? 'checked' : ''
-          } /> ${label}</label>`
-      )
-      .join('')
+const championships = [
+  { category: 'senior', icon: '🏓', description: 'Championnat seniors' },
+  { category: 'youth', icon: '🧒', description: 'Championnat jeunes' },
+  { category: 'veteran', icon: '🎖️', description: 'Championnat vétérans' },
+  { category: 'leisure', icon: '🤝', description: 'Championnat loisirs' },
+]
+
+const championshipSummary = (encounters) => {
+  if (encounters.length === 0) {
+    return 'Aucune rencontre'
+  }
+  const played = encounters.filter(({ status }) => status === 'PLAYED').length
+  /* Stored dates are Paris wall-clock times on the UTC calendar: compare days only. */
+  const todayIso = new Date(
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  ).toISOString()
+  const next = encounters
+    .filter(
+      ({ status, played_at }) => status !== 'PLAYED' && played_at >= todayIso
+    )
+    .map(({ played_at }) => played_at)
+    .sort()[0]
+  return [
+    `${encounters.length} rencontre${encounters.length > 1 ? 's' : ''}`,
+    `${played} jouée${played > 1 ? 's' : ''}`,
+    ...(next === undefined ? [] : [`prochaine : ${formatDate(next)}`]),
+  ].join(' · ')
+}
+
+const renderHome = (params) => {
+  const context = {
+    season: params.get('season') ?? currentSeason(),
+    phase: Number(params.get('phase') ?? currentPhase()),
+  }
 
   app.innerHTML = `
-    <h1>Calendrier du championnat</h1>
-    <p class="muted">Choisis le championnat et la phase à afficher.</p>
-    <form class="choice card">
-      <fieldset>
-        <legend>Catégorie</legend>
-        ${radios('category', Object.entries(categoryLabels), 'senior')}
-      </fieldset>
-      <fieldset>
-        <legend>Phase</legend>
-        ${radios(
-          'phase',
-          [
-            [1, 'Phase 1'],
-            [2, 'Phase 2'],
-          ],
-          currentPhase()
-        )}
-      </fieldset>
-      <fieldset>
-        <legend>Saison</legend>
-        <input type="text" name="season" value="${currentSeason()}" pattern="\\d{4}/\\d{4}" required />
-      </fieldset>
-      <button type="submit">Voir le calendrier</button>
-    </form>`
+    <h1>Championnats du club</h1>
+    <form class="home-filters">
+      <label>Saison
+        <input type="text" name="season" value="${escape(context.season)}" pattern="\\d{4}/\\d{4}" required />
+      </label>
+      <label>Phase
+        <select name="phase">
+          ${[1, 2]
+            .map(
+              (phase) =>
+                `<option value="${phase}" ${phase === context.phase ? 'selected' : ''}>Phase ${phase}</option>`
+            )
+            .join('')}
+        </select>
+      </label>
+    </form>
+    <nav class="championships">
+      ${championships
+        .map(
+          ({ category, icon, description }) => `
+            <a class="championship card" data-category="${category}"
+               href="#/calendar?${query({ ...context, category })}">
+              <span class="icon" aria-hidden="true">${icon}</span>
+              <strong>${escape(categoryLabels[category])}</strong>
+              <span class="muted">${escape(description)}</span>
+              <span class="summary muted">Chargement…</span>
+            </a>`
+        )
+        .join('')}
+    </nav>`
 
-  app.querySelector('form').addEventListener('submit', (event) => {
-    event.preventDefault()
-    const form = new FormData(/** @type {HTMLFormElement} */ (event.target))
-    location.hash = `#/calendar?${query(Object.fromEntries(form))}`
+  const form = /** @type {HTMLFormElement} */ (app.querySelector('form'))
+  form.addEventListener('change', () => {
+    if (form.reportValidity()) {
+      location.hash = `#/?${query(Object.fromEntries(new FormData(form)))}`
+    }
   })
+  form.addEventListener('submit', (event) => event.preventDefault())
+
+  /* Tiles render at once; each one fills its summary when its own request answers. */
+  for (const { category } of championships) {
+    const tile = app.querySelector(`[data-category="${category}"]`)
+    const summary = tile?.querySelector('.summary')
+    api('/api/encounters/encounters-search', {
+      method: 'POST',
+      body: JSON.stringify({ ...context, category }),
+    })
+      .then((encounters) => {
+        if (summary) summary.textContent = championshipSummary(encounters)
+        tile?.classList.toggle('empty', encounters.length === 0)
+      })
+      .catch(() => {
+        if (summary) summary.textContent = 'Indisponible'
+      })
+  }
 }
 
 const renderCalendar = async (params) => {
@@ -225,7 +274,7 @@ const renderCalendar = async (params) => {
   }
 
   app.innerHTML = `
-    <a href="#/" class="back">← Changer de calendrier</a>
+    <a href="#/?${query({ season: context.season, phase: context.phase })}" class="back">← Championnats</a>
     <h1>${escape(categoryLabels[context.category])} · Phase ${context.phase}
       <a class="day-action" href="#/poster?${query({ ...context, kind: 'team-standings' })}">Point classements</a></h1>
     <p class="muted">Saison ${escape(context.season)}</p>
@@ -908,7 +957,7 @@ const renderRanking = async (params) => {
 
 /** @type {[RegExp, (match: RegExpMatchArray, params: URLSearchParams) => void | Promise<void>][]} */
 const routes = [
-  [/^\/?$/, () => renderHome()],
+  [/^\/?$/, (_, params) => renderHome(params)],
   [/^\/calendar$/, (_, params) => renderCalendar(params)],
   [/^\/encounter\/([^/]+)$/, ([, id], params) => renderEncounter(id, params)],
   [/^\/team\/([^/]+)$/, ([, id], params) => renderTeam(id, params)],

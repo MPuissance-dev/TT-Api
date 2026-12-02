@@ -188,10 +188,67 @@ h2 {
   margin-bottom: 1rem;
 }
 
-form.choice {
-  display: grid;
+.home-filters {
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
-  max-width: 420px;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.home-filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.championships {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.championship {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  color: inherit;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.championship:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgb(11 95 255 / 12%);
+}
+
+.championship .icon {
+  font-size: 1.8rem;
+}
+
+.championship strong {
+  font-size: 1.15rem;
+}
+
+.championship .summary {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.championship.empty {
+  opacity: 0.55;
 }
 
 fieldset {
