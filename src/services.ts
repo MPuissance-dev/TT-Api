@@ -18,8 +18,10 @@ import {
 } from './modules/players/db.js'
 import {
   findClubStandingRows,
+  findClubTeams,
   findTeamDetails,
   type FindClubStandingRows,
+  type FindClubTeams,
   type FindTeamDetails,
 } from './modules/teams/db.js'
 import { pingDatabase } from './db/index.js'
@@ -39,6 +41,7 @@ export interface AppServices {
   teams: {
     findTeamDetails: FindTeamDetails
     findClubStandingRows: FindClubStandingRows
+    findClubTeams: FindClubTeams
   }
   players: {
     findPlayerDetails: FindPlayerDetails
@@ -71,6 +74,7 @@ export const services: AppServices = {
   teams: {
     findTeamDetails,
     findClubStandingRows,
+    findClubTeams,
   },
   players: {
     findPlayerDetails,

@@ -1,5 +1,10 @@
 import type { components } from '../../types/api.js'
-import type { TeamDetailsCriteria, TeamDetailsResult } from './db.js'
+import type {
+  ClubTeamsCriteria,
+  FindClubTeams,
+  TeamDetailsCriteria,
+  TeamDetailsResult,
+} from './db.js'
 import { mapEncounterSummary, mapTeamSummary } from '../encounters/mapper.js'
 
 export const mapTeamDetails = (
@@ -35,5 +40,35 @@ export const mapTeamDetails = (
     fullName: `${player.firstName} ${player.lastName}`,
     points: player.points,
     appearances: player.appearances,
+    wins: player.wins,
+    losses: player.losses,
   })),
+})
+
+const categoryOrder = ['senior', 'youth', 'veteran', 'leisure']
+
+/* Some FFTT names carry the number in brackets, "MELLINET (4)", without a stored number. */
+const teamNumberOf = (team: { name: string; number: number | null }) =>
+  team.number ?? Number(/\d+/.exec(team.name)?.[0] ?? Infinity)
+
+export const mapClubTeams = (
+  { clubName, teams }: Awaited<ReturnType<FindClubTeams>>,
+  { season, phase, clubNumber }: ClubTeamsCriteria
+): components['schemas']['ClubTeams'] => ({
+  clubNumber,
+  clubName,
+  season,
+  phase,
+  teams: teams
+    .toSorted(
+      (left, right) =>
+        categoryOrder.indexOf(left.category) -
+          categoryOrder.indexOf(right.category) ||
+        teamNumberOf(left.team) - teamNumberOf(right.team) ||
+        left.team.name.localeCompare(right.team.name)
+    )
+    .map(({ team, ...entry }) => ({
+      ...entry,
+      team: { id: team.id, name: team.name, clubName: clubName ?? '' },
+    })),
 })

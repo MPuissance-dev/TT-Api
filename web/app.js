@@ -89,8 +89,24 @@ const score = (home, away) =>
     ? '–'
     : `${home} – ${away}`
 
+/** Name of the followed club, loaded once by the router; null keeps every team linked. */
+let clubName = /** @type {string | null} */ (null)
+/** @type {Promise<void> | undefined} */
+let clubLoading
+const loadClubName = () =>
+  (clubLoading ??= api('/api/teams')
+    .then((club) => {
+      clubName = club.clubName
+    })
+    .catch(() => {
+      clubLoading = undefined
+    }))
+
+/* Only the club's own teams have a page worth opening. */
 const teamLink = (team, context) =>
-  `<a href="#/team/${escape(team.id)}?${query(context)}">${escape(team.name)}</a>`
+  clubName !== null && team.clubName !== clubName
+    ? `<span>${escape(team.name)}</span>`
+    : `<a href="#/team/${escape(team.id)}?${query(context)}">${escape(team.name)}</a>`
 const playerLink = (player, context) =>
   `<a href="#/player/${escape(player.id)}?${query({
     season: context.season,
@@ -160,6 +176,46 @@ const championshipSummary = (encounters) => {
   ].join(' · ')
 }
 
+const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`
+
+/* FFTT division names often already end with the pool, "D44 D1 SENIORS Poule 2". */
+const divisionLabel = ({ division, pool }) =>
+  division.toLowerCase().endsWith(pool.toLowerCase())
+    ? division
+    : `${division} · ${pool}`
+
+const clubTeamCard = (entry, context) => {
+  const standing =
+    entry.rank === null
+      ? '<span class="muted">Pas encore classée</span>'
+      : `<span class="team-rank">${entry.rank}<sup>${entry.rank === 1 ? 'er' : 'e'}</sup></span>
+         <span class="muted">${plural(entry.points ?? 0, 'pt')} · ${entry.wins ?? 0} V · ${entry.draws ?? 0} N · ${entry.losses ?? 0} D</span>`
+  return `
+    <a class="team-card card" href="#/team/${escape(entry.team.id)}?${query({ ...context, category: entry.category })}">
+      <strong>${escape(entry.team.name)}</strong>
+      <span class="muted">${escape(divisionLabel(entry))}</span>
+      <span class="team-standing">${standing}</span>
+    </a>`
+}
+
+const renderClubTeams = (teams, context) => {
+  if (teams.length === 0) {
+    return '<p class="muted">Aucune équipe engagée sur cette phase.</p>'
+  }
+  return championships
+    .map(({ category, icon }) => {
+      const list = teams.filter((entry) => entry.category === category)
+      return list.length === 0
+        ? ''
+        : `<section class="club-teams-category">
+            <h3><span aria-hidden="true">${icon}</span> ${escape(categoryLabels[category])}
+              <span class="muted">${plural(list.length, 'équipe')}</span></h3>
+            <div class="team-cards">${list.map((entry) => clubTeamCard(entry, context)).join('')}</div>
+          </section>`
+    })
+    .join('')
+}
+
 const renderHome = (params) => {
   const context = {
     season: params.get('season') ?? currentSeason(),
@@ -197,6 +253,8 @@ const renderHome = (params) => {
         )
         .join('')}
     </nav>
+    <h2>Équipes du club</h2>
+    <div class="club-teams"><p class="muted">Chargement…</p></div>
     <h2>Compétitions individuelles</h2>
     <nav class="championships">
       <a class="championship card" data-criterium
@@ -232,6 +290,16 @@ const renderHome = (params) => {
         if (summary) summary.textContent = 'Indisponible'
       })
   }
+
+  const clubTeams = app.querySelector('.club-teams')
+  api(`/api/teams?${query(context)}`)
+    .then(({ teams }) => {
+      if (clubTeams) clubTeams.innerHTML = renderClubTeams(teams, context)
+    })
+    .catch(() => {
+      if (clubTeams)
+        clubTeams.innerHTML = '<p class="muted">Équipes indisponibles</p>'
+    })
 
   const criteriumTile = app.querySelector('[data-criterium]')
   const criteriumSummary = criteriumTile?.querySelector('.summary')
@@ -481,55 +549,113 @@ const renderTeam = async (id, params) => {
   )
   const otherPhase = context.phase === 1 ? 2 : 1
 
+  const own = team.ranking.find((entry) => entry.team.id === team.id)
+  /* Usually the first team goes up and the last two go down; tiny pools keep everyone. */
+  const zoneOf = (index) =>
+    team.ranking.length < 4
+      ? ''
+      : index === 0
+        ? 'promotion'
+        : index >= team.ranking.length - 2
+          ? 'relegation'
+          : ''
+  const zoneTitles = { promotion: 'Montée', relegation: 'Descente' }
+  const resultOf = (encounter) => {
+    if (encounter.status !== 'PLAYED') return ''
+    const home = encounter.homeTeam.id === team.id
+    const [mine, theirs] = home
+      ? [encounter.homeScore, encounter.awayScore]
+      : [encounter.awayScore, encounter.homeScore]
+    if (mine === null || theirs === null) return ''
+    const [label, kind] =
+      mine > theirs
+        ? ['V', 'won']
+        : mine < theirs
+          ? ['D', 'lost']
+          : ['N', 'draw']
+    return `<span class="result-chip ${kind}">${label}</span>`
+  }
+
   app.innerHTML = `
     ${backLink}
-    <h1>${escape(team.name)}</h1>
-    <p class="muted">${escape(team.clubName)} · ${escape(categoryLabels[team.category])}
-      · Saison ${escape(team.season)} · Phase ${team.phase}
-      (<a href="#/team/${escape(team.id)}?${query({ ...context, phase: otherPhase })}">voir la phase ${otherPhase}</a>)</p>
-    ${
-      team.division === null
-        ? '<p class="card muted">Équipe non engagée sur cette phase.</p>'
-        : `<p><span class="badge">${escape(team.division.level)}</span>
-            ${escape(team.division.name)} · ${escape(team.pool)}</p>`
-    }
+    <section class="team-hero card">
+      <div>
+        <h1>${escape(team.name)}</h1>
+        <p class="muted">${escape(team.clubName)} · ${escape(categoryLabels[team.category])}
+          · Saison ${escape(team.season)} · Phase ${team.phase}
+          (<a href="#/team/${escape(team.id)}?${query({ ...context, phase: otherPhase })}">voir la phase ${otherPhase}</a>)</p>
+        ${
+          team.division === null
+            ? '<p class="muted">Équipe non engagée sur cette phase.</p>'
+            : `<p><span class="badge">${escape(team.division.level)}</span>
+                ${escape(divisionLabel({ division: team.division.name, pool: team.pool ?? '' }))}</p>`
+        }
+      </div>
+      ${
+        own === undefined || own.rank === null
+          ? ''
+          : `<div class="team-hero-stats">
+              <div><span class="team-rank">${own.rank}<sup>${own.rank === 1 ? 'er' : 'e'}</sup></span>
+                <span class="muted">sur ${team.ranking.length}</span></div>
+              <div><strong>${escape(own.points ?? 0)}</strong><span class="muted">pts</span></div>
+              <div><strong class="won">${escape(own.wins ?? 0)}</strong><span class="muted">V</span></div>
+              <div><strong>${escape(own.draws ?? 0)}</strong><span class="muted">N</span></div>
+              <div><strong class="lost">${escape(own.losses ?? 0)}</strong><span class="muted">D</span></div>
+            </div>`
+      }
+    </section>
 
     <h2>Classement</h2>
     ${
       team.ranking.length === 0
         ? '<p class="card muted">Classement non disponible.</p>'
-        : `<table>
-            <thead><tr><th>#</th><th>Équipe</th><th class="num">Pts</th><th class="num">J</th>
+        : `<div class="table-card card"><table class="pool-ranking">
+            <thead><tr><th class="num">#</th><th>Équipe</th><th class="num">Pts</th><th class="num">J</th>
               <th class="num">V</th><th class="num">N</th><th class="num">D</th>
               <th class="num">Parties</th></tr></thead>
             <tbody>${team.ranking
-              .map(
-                (entry) => `
-                  <tr class="${entry.team.id === team.id ? 'highlight' : ''}">
-                    <td>${escape(entry.rank ?? '')}</td>
-                    <td>${teamLink(entry.team, context)}</td>
-                    <td class="num">${escape(entry.points ?? '')}</td>
+              .map((entry, index) => {
+                const zone = zoneOf(index)
+                return `
+                  <tr class="${[zone, entry.team.id === team.id ? 'highlight' : ''].join(' ')}"
+                      ${zone === '' ? '' : `title="${zoneTitles[zone]}"`}>
+                    <td class="num"><span class="pool-rank">${escape(entry.rank ?? '')}</span></td>
+                    <td>${teamLink(entry.team, context)}${
+                      zone === ''
+                        ? ''
+                        : ` <span class="zone-tag ${zone}">${zone === 'promotion' ? '▲' : '▼'}</span>`
+                    }</td>
+                    <td class="num"><strong>${escape(entry.points ?? '')}</strong></td>
                     <td class="num">${escape(entry.played ?? '')}</td>
                     <td class="num">${escape(entry.wins ?? '')}</td>
                     <td class="num">${escape(entry.draws ?? '')}</td>
                     <td class="num">${escape(entry.losses ?? '')}</td>
-                    <td class="num">${
+                    <td class="num muted">${
                       entry.gamesWon === null
                         ? ''
                         : `${entry.gamesWon} – ${entry.gamesLost}`
                     }</td>
                   </tr>`
-              )
+              })
               .join('')}</tbody>
-          </table>`
+          </table>
+          ${
+            team.ranking.length < 4
+              ? ''
+              : `<p class="zone-legend muted">
+                  <span><span class="zone-swatch promotion"></span>Montée</span>
+                  <span><span class="zone-swatch relegation"></span>Descente</span>
+                  <span>Zones indicatives : en général le 1er monte et les 2 derniers descendent.</span>
+                </p>`
+          }</div>`
     }
 
     <h2>Calendrier</h2>
     ${
       team.calendar.length === 0
         ? '<p class="card muted">Aucune rencontre.</p>'
-        : `<table>
-            <thead><tr><th>J.</th><th>Date</th><th>Rencontre</th><th class="num">Score</th></tr></thead>
+        : `<div class="table-card card"><table>
+            <thead><tr><th>J.</th><th>Date</th><th>Rencontre</th><th class="num">Score</th><th></th></tr></thead>
             <tbody>${team.calendar
               .map(
                 (encounter) => `
@@ -546,29 +672,44 @@ const renderTeam = async (id, params) => {
                           : statusLabels[encounter.status]
                       )
                     )}</td>
+                    <td class="num">${resultOf(encounter)}</td>
                   </tr>`
               )
               .join('')}</tbody>
-          </table>`
+          </table></div>`
     }
 
     <h2>Joueurs</h2>
     ${
       team.players.length === 0
         ? '<p class="card muted">Aucun joueur aligné pour le moment.</p>'
-        : `<table>
-            <thead><tr><th>Joueur</th><th class="num">Points</th><th class="num">Rencontres</th></tr></thead>
+        : `<div class="table-card card"><table class="team-players">
+            <thead><tr><th>Joueur</th><th class="num">Classement</th><th class="num">Rencontres</th>
+              <th class="num" title="Simples gagnés, un point chacun pour l'équipe">Points apportés</th>
+              <th class="num" title="Simples perdus">Défaites</th><th>Victoires</th></tr></thead>
             <tbody>${team.players
-              .map(
-                (player) => `
+              .map((player) => {
+                const total = player.wins + player.losses
+                const ratio =
+                  total === 0 ? null : Math.round((player.wins / total) * 100)
+                return `
                   <tr>
                     <td>${playerLink(player, context)}</td>
-                    <td class="num">${escape(player.points)}</td>
+                    <td class="num muted">${escape(player.points)}</td>
                     <td class="num">${escape(player.appearances)}</td>
+                    <td class="num"><strong class="won">${escape(player.wins)}</strong></td>
+                    <td class="num"><span class="lost">${escape(player.losses)}</span></td>
+                    <td>${
+                      ratio === null
+                        ? '<span class="muted">—</span>'
+                        : `<span class="win-bar" title="${player.wins} V / ${player.losses} D"><span style="width:${ratio}%"></span></span>
+                           <span class="muted">${ratio} %</span>`
+                    }</td>
                   </tr>`
-              )
+              })
               .join('')}</tbody>
-          </table>`
+          </table>
+          <p class="zone-legend muted">Points apportés : simples gagnés dans les rencontres de l'équipe (doubles exclus).</p></div>`
     }`
 }
 
@@ -1333,6 +1474,7 @@ const route = async () => {
 
   app.innerHTML = '<p class="muted">Chargement…</p>'
   try {
+    await loadClubName()
     await match[1](match[0], params)
   } catch (error) {
     app.innerHTML = `${backLink}<p class="error">${escape(error.message)}</p>`

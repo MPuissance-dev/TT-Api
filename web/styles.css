@@ -244,6 +244,64 @@ select {
   opacity: 0.55;
 }
 
+.club-teams-category h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 1rem 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+.club-teams-category h3 .muted {
+  font-size: 0.8rem;
+  font-weight: normal;
+}
+
+.team-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.team-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  color: inherit;
+  border-left: 4px solid var(--accent);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.team-card:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+  box-shadow: 0 2px 8px rgb(11 95 255 / 12%);
+}
+
+.team-card .muted {
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.team-standing {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.4rem;
+}
+
+.team-rank {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
 fieldset {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -802,4 +860,177 @@ table.ranking tbody tr:hover td.virtual {
     min-width: 0;
     padding: 0.1rem 0.35rem;
   }
+}
+
+/* ---------- Team page ---------- */
+
+.team-hero {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  border-left: 4px solid var(--accent);
+}
+
+.team-hero h1 {
+  margin: 0 0 0.25rem;
+}
+
+.team-hero p {
+  margin: 0.25rem 0;
+}
+
+.team-hero-stats {
+  display: flex;
+  gap: 1.25rem;
+  align-items: baseline;
+}
+
+.team-hero-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.team-hero-stats strong {
+  font-size: 1.3rem;
+}
+
+.team-hero-stats .team-rank {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.table-card {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.table-card table {
+  background: transparent;
+}
+
+.table-card tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.pool-ranking td,
+.team-players td {
+  vertical-align: middle;
+}
+
+.pool-ranking tbody tr td:first-child {
+  border-left: 4px solid transparent;
+}
+
+.pool-ranking tr.promotion td:first-child {
+  border-left-color: var(--won);
+}
+
+.pool-ranking tr.relegation td:first-child {
+  border-left-color: var(--lost);
+}
+
+.pool-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--border);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.promotion .pool-rank {
+  background: #dcfce7;
+  color: var(--won);
+}
+
+.relegation .pool-rank {
+  background: #fee2e2;
+  color: var(--lost);
+}
+
+.zone-tag {
+  font-size: 0.7rem;
+}
+
+.zone-tag.promotion {
+  color: var(--won);
+}
+
+.zone-tag.relegation {
+  color: var(--lost);
+}
+
+.zone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.8rem;
+  border-top: 1px solid var(--border);
+}
+
+.zone-swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.3rem;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.zone-swatch.promotion {
+  background: var(--won);
+}
+
+.zone-swatch.relegation {
+  background: var(--lost);
+}
+
+.result-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.result-chip.won {
+  background: var(--won);
+  color: #fff;
+}
+
+.result-chip.lost {
+  background: var(--lost);
+  color: #fff;
+}
+
+.result-chip.draw {
+  background: var(--muted);
+}
+
+.win-bar {
+  display: inline-block;
+  width: 4.5rem;
+  height: 0.45rem;
+  margin-right: 0.4rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.win-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--won);
 }

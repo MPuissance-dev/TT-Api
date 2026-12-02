@@ -75,6 +75,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Équipes du club sur une phase, tous championnats confondus, avec leur classement de poule
+         * @description Le club est celui de FFTT_CLUB_NUMBER.
+         */
+        get: operations["getClubTeams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teams/{teamId}": {
         parameters: {
             query?: never;
@@ -101,7 +121,7 @@ export interface paths {
         };
         /**
          * Classement des joueurs du club, avec leurs points virtuels et leur progression
-         * @description Les points virtuels ajoutent aux points mensuels officiels la valeur des parties pas encore validées par la fédération, calculée selon le barème FFTT à partir des points mensuels du joueur au moment de la partie. Les parties individuelles (toutes compétitions) sont synchronisées depuis SPID pour les licenciés traditionnels du club. Le club est celui de FFTT_CLUB_NUMBER.
+         * @description Comme dans l'application FFTT, les points virtuels ajoutent aux points mensuels officiels la valeur des parties du mois en cours pas encore validées par la fédération, calculée selon le barème FFTT à partir des points mensuels du joueur. Les parties individuelles (toutes compétitions) sont synchronisées depuis SPID pour les licenciés traditionnels du club. Le club est celui de FFTT_CLUB_NUMBER.
          */
         get: operations["getClubRanking"];
         put?: never;
@@ -372,6 +392,27 @@ export interface components {
             /** @description Détail des manches du point de vue du joueur, par exemple 11/9 8/11 11/5 */
             setDetails: string | null;
         };
+        ClubTeams: {
+            clubNumber: string;
+            clubName: string | null;
+            /** @description Saison au format 2025/2026 */
+            season: string;
+            /** @enum {number} */
+            phase: 1 | 2;
+            teams: components["schemas"]["ClubTeam"][];
+        };
+        ClubTeam: {
+            team: components["schemas"]["TeamSummary"];
+            category: components["schemas"]["DivisionCategory"];
+            division: string;
+            pool: string;
+            rank: number | null;
+            points: number | null;
+            played: number | null;
+            wins: number | null;
+            draws: number | null;
+            losses: number | null;
+        };
         ClubRanking: {
             clubNumber: string;
             clubName: string | null;
@@ -608,6 +649,10 @@ export interface components {
             points: number;
             /** @description Nombre de rencontres de la phase où le joueur a été aligné dans l'équipe */
             appearances: number;
+            /** @description Simples gagnés par le joueur dans les rencontres de l'équipe sur la phase, soit les points qu'il a apportés à l'équipe */
+            wins: number;
+            /** @description Simples perdus par le joueur dans les rencontres de l'équipe sur la phase */
+            losses: number;
         };
         PlayerDetails: {
             /** Format: uuid */
@@ -846,6 +891,38 @@ export interface operations {
             };
             /** @description Rencontre inconnue */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getClubTeams: {
+        parameters: {
+            query?: {
+                /** @description Saison au format 2025/2026. Par défaut, la saison en cours */
+                season?: string;
+                /** @description Phase du championnat. Par défaut, la phase en cours */
+                phase?: 1 | 2;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Équipes du club, par championnat puis par numéro */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubTeams"];
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

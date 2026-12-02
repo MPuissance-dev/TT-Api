@@ -106,6 +106,8 @@ test('GET /api/teams/:teamId details the calendar, ranking and players of a team
         fullName: 'Alice Dupont',
         points: 500,
         appearances: 1,
+        wins: 1,
+        losses: 0,
       },
     ],
   })
@@ -143,4 +145,51 @@ test('GET /api/teams/:teamId is empty for a phase the team is not engaged in, an
     404
   )
   assert.equal((await get('/api/teams/not-an-id')).statusCode, 404)
+})
+
+test('GET /api/teams lists the teams of the followed club with their pool ranking', async (t) => {
+  const get = await setUp(t)
+
+  const { statusCode, body } = await get('/api/teams?season=2025/2026&phase=2')
+
+  assert.equal(statusCode, 200)
+  assert.deepEqual(body, {
+    clubNumber: 'P001',
+    clubName: 'TT Paris',
+    season: '2025/2026',
+    phase: 2,
+    teams: [
+      {
+        team: paris1,
+        category: 'senior',
+        division: 'Nationale',
+        pool: 'Poule A',
+        rank: 1,
+        points: 6,
+        played: 2,
+        wins: 2,
+        draws: 0,
+        losses: 0,
+      },
+      {
+        team: {
+          id: '00000000-0000-0000-0000-000000000022',
+          name: 'TT Paris 2',
+          clubName: 'TT Paris',
+        },
+        category: 'senior',
+        division: 'Régionale',
+        pool: 'Poule B',
+        rank: 1,
+        points: 3,
+        played: 2,
+        wins: 1,
+        draws: 0,
+        losses: 1,
+      },
+    ],
+  })
+
+  const otherPhase = await get('/api/teams?season=2025/2026&phase=1')
+  assert.deepEqual(otherPhase.body.teams, [])
 })

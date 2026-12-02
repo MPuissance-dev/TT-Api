@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { operations } from '../../types/api.js'
-import { mapTeamDetails } from './mapper.js'
+import { mapClubTeams, mapTeamDetails } from './mapper.js'
 import { phaseFromDate, seasonNameFromDate } from '../seasons/season.js'
 import { type AppServices, services } from '../../services.js'
 
@@ -30,5 +30,31 @@ export const createGetTeamHandler = (appServices: AppServices = services) => {
     }
 
     return reply.send(mapTeamDetails(details, criteria))
+  }
+}
+
+type GetClubTeamsRequest = FastifyRequest<{
+  Querystring: NonNullable<operations['getClubTeams']['parameters']['query']>
+}>
+
+export const createGetClubTeamsHandler = (
+  appServices: AppServices = services
+) => {
+  return async (request: GetClubTeamsRequest, reply: FastifyReply) => {
+    const clubNumber = appServices.followedClubNumber
+    if (clubNumber === undefined) {
+      return reply.code(400).send({
+        message: 'A followed club is required, through FFTT_CLUB_NUMBER',
+      })
+    }
+
+    const criteria = {
+      season: request.query.season ?? seasonNameFromDate(),
+      phase: request.query.phase ?? phaseFromDate(),
+      clubNumber,
+    }
+    const rows = await appServices.teams.findClubTeams(criteria)
+
+    return reply.send(mapClubTeams(rows, criteria))
   }
 }

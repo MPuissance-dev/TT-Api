@@ -14,6 +14,7 @@ import {
   clubs,
   divisions,
   encounter_lineup,
+  encounter_matches,
   encounters,
   players,
   pools,
@@ -135,7 +136,51 @@ export const buildFindTeamDetails =
               asc(players.lastName)
             )
 
-    return { team, pool, ranking, calendar, roster }
+    // Each single won brings one point to the team; doubles are shared and left out.
+    const singles =
+      encounterIds.length === 0
+        ? []
+        : await database
+            .select({
+              encounterId: encounter_matches.encounter_id,
+              homePlayerId: encounter_matches.home_player_id,
+              awayPlayerId: encounter_matches.away_player_id,
+              winner: encounter_matches.winner,
+            })
+            .from(encounter_matches)
+            .where(
+              and(
+                inArray(encounter_matches.encounter_id, encounterIds),
+                eq(encounter_matches.type, 'single')
+              )
+            )
+    const playsHome = new Map(
+      calendar.map((encounter) => [
+        encounter.id,
+        encounter.home_team === teamId,
+      ])
+    )
+    const results = new Map<string, { wins: number; losses: number }>()
+    for (const single of singles) {
+      const home = playsHome.get(single.encounterId)
+      const playerId = home ? single.homePlayerId : single.awayPlayerId
+      if (playerId === null || single.winner === null) continue
+      const result = results.get(playerId) ?? { wins: 0, losses: 0 }
+      if ((single.winner === 'home') === home) result.wins += 1
+      else result.losses += 1
+      results.set(playerId, result)
+    }
+
+    return {
+      team,
+      pool,
+      ranking,
+      calendar,
+      roster: roster.map((player) => ({
+        ...player,
+        ...(results.get(player.id) ?? { wins: 0, losses: 0 }),
+      })),
+    }
   }
 
 export type FindTeamDetails = ReturnType<typeof buildFindTeamDetails>
@@ -219,6 +264,53 @@ export const buildFindClubStandingRows =
 export type FindClubStandingRows = ReturnType<typeof buildFindClubStandingRows>
 
 export const findClubStandingRows = buildFindClubStandingRows(db)
+
+export interface ClubTeamsCriteria {
+  season: string
+  phase: ChampionshipPhase
+  clubNumber: string
+}
+
+/** Teams of the club over one phase, every championship, with their pool ranking. */
+export const buildFindClubTeams =
+  (database: Database) => async (criteria: ClubTeamsCriteria) => {
+    const club = await database.query.clubs.findFirst({
+      where: eq(clubs.numero, criteria.clubNumber),
+    })
+
+    const teamRows = await database
+      .select({
+        team: { id: teams.id, name: teams.name, number: teams.number },
+        category: divisions.category,
+        division: divisions.name,
+        pool: pools.name,
+        rank: team_ranking.rank,
+        points: team_ranking.points,
+        played: team_ranking.played,
+        wins: team_ranking.wins,
+        draws: team_ranking.draws,
+        losses: team_ranking.losses,
+      })
+      .from(team_ranking)
+      .innerJoin(pools, eq(team_ranking.pool_id, pools.id))
+      .innerJoin(divisions, eq(pools.divisionId, divisions.id))
+      .innerJoin(seasons, eq(divisions.seasonId, seasons.id))
+      .innerJoin(teams, eq(team_ranking.team_id, teams.id))
+      .innerJoin(clubs, eq(teams.clubId, clubs.id))
+      .where(
+        and(
+          eq(clubs.numero, criteria.clubNumber),
+          eq(seasons.name, criteria.season),
+          eq(divisions.phase, criteria.phase)
+        )
+      )
+
+    return { clubName: club?.name ?? null, teams: teamRows }
+  }
+
+export type FindClubTeams = ReturnType<typeof buildFindClubTeams>
+
+export const findClubTeams = buildFindClubTeams(db)
 
 export type TeamDetailsResult = NonNullable<
   Awaited<ReturnType<typeof findTeamDetails>>
