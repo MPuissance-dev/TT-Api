@@ -6,14 +6,17 @@ import { renderProgressionPoster } from './templates/monthly-progression-poster.
 import { renderTopPerformancesPoster } from './templates/top-performances-poster.js'
 import {
   toPosterEncounter,
+  toPosterHighlights,
   toPosterMonthlyProgression,
   toPosterSeasonProgression,
   toPosterTopPerformances,
+  type HighlightsPosterTheme,
 } from './view-model.js'
+import { renderHighlightsPoster } from './templates/highlights-poster.js'
 import { generateEncountersCaption } from './encounters-caption.js'
 import { loadTopPerformances, missingClubError } from '../encounters/handler.js'
 import { buildChampionshipDayInsights } from '../encounters/day-insights.js'
-import { loadClubRanking } from '../players/handler.js'
+import { loadClubHighlights, loadClubRanking } from '../players/handler.js'
 import { phaseFromDate, seasonNameFromDate } from '../seasons/season.js'
 import type { components, operations } from '../../types/api.js'
 import { renderDayInsightsPoster } from './templates/day-insights-poster.js'
@@ -259,6 +262,47 @@ export const createTeamStandingsPosterPreviewHandler = (
       format: resolveImageFormat(request.query?.format),
       title: request.query?.title,
       subtitle: request.query?.subtitle,
+      highlightedClubName: appServices.graphics.highlightedClubName,
+    })
+
+    return reply.header('content-type', 'text/html; charset=utf-8').send(html)
+  }
+}
+
+export interface HighlightsPosterQuery {
+  theme?: HighlightsPosterTheme
+  format?: EncountersPosterQuery['format']
+  title?: string
+  subtitle?: string
+}
+
+type HighlightsPreviewRequest = FastifyRequest<{
+  Querystring: HighlightsPosterQuery
+}>
+
+/** A top 3 against a flop 3 keeps each poster readable. */
+const highlightsPosterLimit = 3
+
+/** One theme of the club tops and flops of the season. */
+export const createHighlightsPosterPreviewHandler = (
+  appServices: AppServices = services
+) => {
+  return async (request: HighlightsPreviewRequest, reply: FastifyReply) => {
+    const format = resolveImageFormat(request.query.format)
+    const highlights = await loadClubHighlights(appServices)
+    if (highlights === undefined) {
+      return reply.code(400).send(missingClubError)
+    }
+
+    const html = renderHighlightsPoster({
+      highlights: toPosterHighlights(
+        highlights,
+        request.query.theme ?? 'games',
+        highlightsPosterLimit
+      ),
+      format,
+      title: request.query.title,
+      subtitle: request.query.subtitle,
       highlightedClubName: appServices.graphics.highlightedClubName,
     })
 

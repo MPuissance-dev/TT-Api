@@ -7,6 +7,7 @@ import { renderDayInsightsPoster } from './templates/day-insights-poster.js'
 import { renderProgressionPoster } from './templates/monthly-progression-poster.js'
 import { renderTopPerformancesPoster } from './templates/top-performances-poster.js'
 import { renderTeamStandingsPoster } from './templates/team-standings-poster.js'
+import { renderHighlightsPoster } from './templates/highlights-poster.js'
 import type { ChampionshipDayInsights } from '../encounters/day-insights.js'
 import type { ClubTeamStanding } from '../teams/standings.js'
 import type { PosterEncounter, PosterPerformance } from './view-model.js'
@@ -400,6 +401,67 @@ test('no format overflows with the standings of many club teams', async () => {
         } finally {
           await context.close()
         }
+      }
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
+test('no format overflows with the tops and flops of the club', async () => {
+  const browser = await chromium.launch()
+  const entries = [1, 2, 3].map((rank) => ({
+    rank,
+    playerName: `Jean-Baptiste de La Rochefoucauld-Vandenbergh ${String(rank)}`,
+    detail:
+      'Bat Marie-Charlotte de Saint-Exupéry-Vandenbergh (2999,5 pts) · 12/10',
+    value: '−1712,5',
+    unit: 'victoires',
+  }))
+
+  try {
+    for (const name of imageFormatNames) {
+      const format = imageFormats[name]
+      const html = renderHighlightsPoster({
+        highlights: {
+          theme: 'games',
+          season: '2026/2027',
+          title: 'Le plus de perfs et de contres',
+          top: { heading: '🚀 Plus grosses perfs', emptyMessage: '', entries },
+          flop: {
+            heading: '💥 Plus grosses contres',
+            emptyMessage: '',
+            entries,
+          },
+        },
+        format,
+        highlightedClubName:
+          'Association Sportive et Culturelle de Saint-Herblain',
+      })
+
+      const context = await browser.newContext({
+        viewport: { width: format.width, height: format.height },
+        locale: 'fr-FR',
+        timezoneId: 'Europe/Paris',
+      })
+
+      try {
+        const page = await context.newPage()
+        await page.setContent(html, { waitUntil: 'load' })
+        await page.evaluate(() => document.fonts.ready)
+
+        const { needed, available, clipped } = await page.evaluate(
+          measureCardStack,
+          { container: '.highlights', card: '.highlight' }
+        )
+
+        assert.ok(
+          needed <= available,
+          `${name} needs ${String(needed)}px for 6 highlights but only has ${String(available)}px`
+        )
+        assert.equal(clipped, 0, `${name} clips ${String(clipped)} cards`)
+      } finally {
+        await context.close()
       }
     }
   } finally {

@@ -181,3 +181,207 @@ export const toPosterSeasonProgression = (
       progression: entry.seasonPoints,
     })),
 })
+
+type ApiClubHighlights = components['schemas']['ClubHighlights']
+
+/** Each highlights poster pairs a top with its flop, so that none is crowded. */
+export const highlightsPosterThemes = [
+  'games',
+  'streaks',
+  'progressions',
+  'counts',
+] as const
+
+export type HighlightsPosterTheme = (typeof highlightsPosterThemes)[number]
+
+export interface PosterHighlight {
+  readonly rank: number
+  readonly playerName: string
+  /** Single line of context under the name. */
+  readonly detail: string
+  /** Headline figure, already formatted. */
+  readonly value: string
+  readonly unit: string
+}
+
+export interface PosterHighlightSection {
+  readonly heading: string
+  readonly emptyMessage: string
+  readonly entries: PosterHighlight[]
+}
+
+export interface PosterHighlights {
+  readonly theme: HighlightsPosterTheme
+  readonly season: string
+  readonly title: string
+  readonly top: PosterHighlightSection
+  readonly flop: PosterHighlightSection
+}
+
+const formatHighlightPoints = (points: number): string =>
+  points.toLocaleString('fr-FR', {
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  })
+
+const signedHighlightPoints = (points: number): string =>
+  `${points > 0 ? '+' : points < 0 ? '−' : ''}${formatHighlightPoints(Math.abs(points))}`
+
+/** `2026-10-12` becomes `12/10`: the season already tells the year. */
+const shortDay = (day: string): string => {
+  const [, month = '', date = ''] = day.split('-')
+  return `${date}/${month}`
+}
+
+const plural = (count: number, word: string): string =>
+  `${word}${count > 1 ? 's' : ''}`
+
+type ApiHighlightGame = ApiClubHighlights['perfs'][number]
+type ApiHighlightStreak = ApiClubHighlights['winStreaks'][number]
+type ApiHighlightCount = ApiClubHighlights['mostPerfs'][number]
+type ApiProgression = ApiClubHighlights['progressions'][number]
+
+const gameEntry =
+  (verb: string) =>
+  (game: ApiHighlightGame, index: number): PosterHighlight => ({
+    rank: index + 1,
+    playerName: game.player.fullName ?? '',
+    detail: `${verb} ${game.opponentName} (${formatHighlightPoints(game.opponentPoints)} pts) · ${shortDay(game.playedOn)}`,
+    value: formatHighlightPoints(game.pointsDifference),
+    unit: 'pts d’écart',
+  })
+
+const streakEntry =
+  (word: string) =>
+  (streak: ApiHighlightStreak, index: number): PosterHighlight => ({
+    rank: index + 1,
+    playerName: streak.player.fullName ?? '',
+    detail: `${
+      streak.from === streak.to
+        ? `Le ${shortDay(streak.from)}`
+        : `Du ${shortDay(streak.from)} au ${shortDay(streak.to)}`
+    }${streak.ongoing ? ' · en cours' : ''}`,
+    value: String(streak.length),
+    unit: plural(streak.length, word),
+  })
+
+const progressionEntry = (
+  entry: ApiProgression,
+  index: number
+): PosterHighlight => ({
+  rank: index + 1,
+  playerName: entry.player.fullName ?? '',
+  detail: `${formatHighlightPoints(entry.initialPoints)} → ${formatHighlightPoints(entry.virtualPoints)} pts`,
+  value: signedHighlightPoints(entry.seasonPoints),
+  unit: 'pts',
+})
+
+const countEntry =
+  (word: string) =>
+  (entry: ApiHighlightCount, index: number): PosterHighlight => ({
+    rank: index + 1,
+    playerName: entry.player.fullName ?? '',
+    detail: `Sur ${String(entry.games)} ${plural(entry.games, 'partie')}`,
+    value: String(entry.count),
+    unit: plural(entry.count, word),
+  })
+
+const section = <T>(
+  heading: string,
+  emptyMessage: string,
+  entries: readonly T[],
+  toEntry: (entry: T, index: number) => PosterHighlight,
+  limit: number
+): PosterHighlightSection => ({
+  heading,
+  emptyMessage,
+  entries: entries.slice(0, limit).map(toEntry),
+})
+
+/** Top and flop of one theme of the club highlights. */
+export const toPosterHighlights = (
+  highlights: ApiClubHighlights,
+  theme: HighlightsPosterTheme,
+  limit: number
+): PosterHighlights => {
+  const base = { theme, season: highlights.season }
+
+  switch (theme) {
+    case 'games':
+      return {
+        ...base,
+        title: 'Perfs & contres',
+        top: section(
+          '🚀 Plus grosses perfs',
+          'Aucune perf pour l’instant',
+          highlights.perfs,
+          gameEntry('Bat'),
+          limit
+        ),
+        flop: section(
+          '💥 Plus grosses contres',
+          'Aucune contre pour l’instant',
+          highlights.contres,
+          gameEntry('Battu par'),
+          limit
+        ),
+      }
+    case 'streaks':
+      return {
+        ...base,
+        title: 'Séries de la saison',
+        top: section(
+          '🔥 Séries de victoires',
+          'Aucune série de victoires',
+          highlights.winStreaks,
+          streakEntry('victoire'),
+          limit
+        ),
+        flop: section(
+          '🧊 Séries de défaites',
+          'Aucune série de défaites',
+          highlights.lossStreaks,
+          streakEntry('défaite'),
+          limit
+        ),
+      }
+    case 'progressions':
+      return {
+        ...base,
+        title: 'Progressions de la saison',
+        top: section(
+          '📈 Meilleures progressions',
+          'Aucune progression pour l’instant',
+          highlights.progressions,
+          progressionEntry,
+          limit
+        ),
+        flop: section(
+          '📉 Plus fortes baisses',
+          'Aucune baisse pour l’instant',
+          highlights.regressions,
+          progressionEntry,
+          limit
+        ),
+      }
+    case 'counts':
+      return {
+        ...base,
+        title: 'Le plus de perfs et de contres',
+        top: section(
+          '⭐ Le plus de perfs',
+          'Aucune perf pour l’instant',
+          highlights.mostPerfs,
+          countEntry('perf'),
+          limit
+        ),
+        flop: section(
+          '😬 Le plus de contres',
+          'Aucune contre pour l’instant',
+          highlights.mostContres,
+          countEntry('contre'),
+          limit
+        ),
+      }
+  }
+}

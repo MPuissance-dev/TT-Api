@@ -11,7 +11,10 @@ export interface ParsedTeamLabel {
  * name is what identifies the team, because the FFTT reissues team identifiers every phase.
  */
 export const parseTeamLabel = (label: string): ParsedTeamLabel => {
+  // The FFTT sometimes wraps the rank in parentheses, as in `MELLINET (4)`.
   const name = collapseWhitespace(label)
+    .replace(/\s*\((\d+)\)$/, ' $1')
+    .trim()
   if (name.length === 0) {
     throw new Error('A team label cannot be empty')
   }

@@ -3,12 +3,14 @@ import {
   createEncountersCaptionHandler,
   createEncountersPosterPreviewHandler,
   createDayInsightsPosterPreviewHandler,
+  createHighlightsPosterPreviewHandler,
   createMonthlyProgressionPosterPreviewHandler,
   createSeasonProgressionPosterPreviewHandler,
   createTeamStandingsPosterPreviewHandler,
   createTopPerformancesPosterPreviewHandler,
 } from './handler.js'
 import { imageFormatNames } from './formats.js'
+import { highlightsPosterThemes } from './view-model.js'
 import { type AppServices, services } from '../../services.js'
 
 const posterProperties = {
@@ -148,6 +150,25 @@ export const createGraphicsRouter = (
         },
       },
       createTeamStandingsPosterPreviewHandler(appServices)
+    )
+
+    fastify.get(
+      '/highlights-poster/preview',
+      {
+        schema: {
+          querystring: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              theme: { type: 'string', enum: highlightsPosterThemes },
+              format: posterProperties.format,
+              title: posterProperties.title,
+              subtitle: posterProperties.subtitle,
+            },
+          },
+        },
+      },
+      createHighlightsPosterPreviewHandler(appServices)
     )
   }
 }

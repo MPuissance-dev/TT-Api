@@ -93,31 +93,45 @@ export const createGetClubRankingHandler = (
   }
 }
 
+/**
+ * Tops and flops of the followed club for the current season, `undefined`
+ * when no club is followed.
+ */
+export const loadClubHighlights = async (
+  appServices: AppServices
+): Promise<components['schemas']['ClubHighlights'] | undefined> => {
+  const clubNumber = appServices.followedClubNumber
+  if (clubNumber === undefined) {
+    return undefined
+  }
+
+  // Only the games of the current season are synchronized.
+  const season = seasonNameFromDate()
+  const rows = await appServices.players.findClubRanking(
+    clubNumber,
+    `${seasonStartYear(season)}-07-01`
+  )
+
+  return {
+    clubNumber,
+    clubName: rows.clubName,
+    season,
+    syncedAt: latestSync(rows),
+    ...buildClubHighlights(rows),
+  }
+}
+
 export const createGetClubHighlightsHandler = (
   appServices: AppServices = services
 ) => {
   return async (_request: FastifyRequest, reply: FastifyReply) => {
-    const clubNumber = appServices.followedClubNumber
-    if (clubNumber === undefined) {
+    const highlights = await loadClubHighlights(appServices)
+    if (highlights === undefined) {
       return reply.code(400).send({
         message: 'A followed club is required, through FFTT_CLUB_NUMBER',
       })
     }
 
-    // Only the games of the current season are synchronized.
-    const season = seasonNameFromDate()
-    const rows = await appServices.players.findClubRanking(
-      clubNumber,
-      `${seasonStartYear(season)}-07-01`
-    )
-
-    const highlights: components['schemas']['ClubHighlights'] = {
-      clubNumber,
-      clubName: rows.clubName,
-      season,
-      syncedAt: latestSync(rows),
-      ...buildClubHighlights(rows),
-    }
     return reply.send(highlights)
   }
 }

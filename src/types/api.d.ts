@@ -320,6 +320,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graphics/highlights-poster/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Renvoie le document HTML autonome d'une affiche des tops et flops du club
+         * @description Un thème des tops et flops de la saison par affiche, avec les 3 meilleurs du top face aux 3 du flop, pour rester lisible.
+         */
+        get: operations["previewHighlightsPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1386,6 +1406,39 @@ export interface operations {
                 subtitle?: string;
                 /** @description Nombre de joueurs affichés. Par défaut, 5 */
                 limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document HTML de l'affiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Aucun club suivi n'est configuré */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewHighlightsPoster: {
+        parameters: {
+            query?: {
+                /** @description games : perfs et contres ; streaks : séries de victoires et de défaites ; progressions : progressions et baisses ; counts : nombre de perfs et de contres. Par défaut, games */
+                theme?: "games" | "streaks" | "progressions" | "counts";
+                format?: components["schemas"]["ImageFormat"];
+                title?: string;
+                subtitle?: string;
             };
             header?: never;
             path?: never;

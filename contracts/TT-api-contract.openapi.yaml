@@ -646,6 +646,49 @@ paths:
         '400':
           description: Aucun club suivi n'est configuré
 
+  /api/graphics/highlights-poster/preview:
+    get:
+      tags:
+        - Graphics
+      summary: Renvoie le document HTML autonome d'une affiche des tops et flops du club
+      description: >-
+        Un thème des tops et flops de la saison par affiche, avec les 3
+        meilleurs du top face aux 3 du flop, pour rester lisible.
+      operationId: previewHighlightsPoster
+      parameters:
+        - name: theme
+          in: query
+          description: >-
+            games : perfs et contres ; streaks : séries de victoires et de
+            défaites ; progressions : progressions et baisses ; counts : nombre
+            de perfs et de contres. Par défaut, games
+          schema:
+            type: string
+            enum: [games, streaks, progressions, counts]
+        - name: format
+          in: query
+          schema:
+            $ref: '#/components/schemas/ImageFormat'
+        - name: title
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - name: subtitle
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+      responses:
+        '200':
+          description: Document HTML de l'affiche
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          description: Aucun club suivi n'est configuré
+
 components:
   schemas:
     DivisionCategory:

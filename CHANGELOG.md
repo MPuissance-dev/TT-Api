@@ -11,6 +11,9 @@ Les changements notables du projet sont listés ici. Le format suit
 - Tops & flops du club : plus grosses perfs et contres, plus longues séries de
   victoires et de défaites, progressions, baisses et nombre de perfs et contres
   de la saison (route `GET /api/players/highlights`).
+- Affiches des tops & flops : perfs et contres, séries, progressions et nombre
+  de perfs et contres, chacune avec un top 3 et un flop 3
+  (route `GET /api/graphics/highlights-poster/preview`).
 
 ### Corrigé
 

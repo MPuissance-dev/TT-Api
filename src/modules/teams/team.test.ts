@@ -21,6 +21,14 @@ test('labels differing only by casing, accents or spacing share one identity', (
   )
 })
 
+test('a rank wrapped in parentheses is unwrapped', () => {
+  assert.deepEqual(parseTeamLabel('MELLINET (4)'), {
+    name: 'MELLINET 4',
+    normalizedName: 'mellinet 4',
+    number: 4,
+  })
+})
+
 test('a label without a trailing number has no rank', () => {
   assert.deepEqual(parseTeamLabel('Mellinet TT'), {
     name: 'Mellinet TT',

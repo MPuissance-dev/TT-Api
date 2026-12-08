@@ -1020,6 +1020,25 @@ const posterKinds = {
     file: 'top-progressions-saison',
     club: true,
   },
+  ...Object.fromEntries(
+    [
+      ['games', 'Perfs & contres', 'perfs-contres'],
+      ['streaks', 'Séries', 'series'],
+      ['progressions', 'Progressions & baisses', 'progressions-baisses'],
+      ['counts', 'Nombre de perfs & contres', 'nombre-perfs-contres'],
+    ].map(([theme, label, file]) => [
+      `highlights-${theme}`,
+      {
+        label: `Tops & flops · ${label}`,
+        path: '/api/graphics/highlights-poster/preview',
+        file: `tops-flops-${file}`,
+        club: true,
+        highlights: true,
+        /* Extra query parameters of the preview endpoint. */
+        query: { theme },
+      },
+    ])
+  ),
 }
 
 const renderPoster = async (params) => {
@@ -1045,18 +1064,21 @@ const renderPoster = async (params) => {
   const { dayNumber: _dayNumber, ...phaseContext } = context
   const previewUrl = `${posterKinds[kind].path}?${query({
     ...(clubPoster ? {} : showDay ? context : phaseContext),
+    ...posterKinds[kind].query,
     ...previewOptions,
   })}`
 
   app.innerHTML = `
     ${
-      clubPoster
-        ? '<a href="#/ranking" class="back">← Retour au classement du club</a>'
-        : `<a href="#/calendar?${query({
-            season: context.season,
-            phase: context.phase,
-            category: context.category,
-          })}" class="back">← Retour au calendrier</a>`
+      posterKinds[kind].highlights
+        ? '<a href="#/highlights" class="back">← Retour aux tops &amp; flops</a>'
+        : clubPoster
+          ? '<a href="#/ranking" class="back">← Retour au classement du club</a>'
+          : `<a href="#/calendar?${query({
+              season: context.season,
+              phase: context.phase,
+              category: context.category,
+            })}" class="back">← Retour au calendrier</a>`
     }
     <h1>${kind === 'encounters' ? 'Affiche' : escape(posterKinds[kind].label)}${showDay ? ` · Journée ${escape(context.dayNumber)}` : ''}</h1>
     <p class="muted">${
@@ -1538,6 +1560,13 @@ const renderHighlights = async () => {
       · ${escape(syncedAt)}</p>
     <p class="muted">Toutes compétitions confondues, forfaits exclus. L’écart se mesure avec les points
       mensuels du joueur au moment de la partie ; ⏳ marque une partie pas encore validée, aux points estimés.</p>
+    <p>Affiches : ${Object.entries(posterKinds)
+      .filter(([, poster]) => poster.highlights)
+      .map(
+        ([kind, poster]) =>
+          `<a href="#/poster?${query({ kind })}">${escape(poster.label)}</a>`
+      )
+      .join(' · ')}</p>
     <div class="highlights-head"><h2>Top</h2><h2>Flop</h2></div>
     ${pairs
       .map(
